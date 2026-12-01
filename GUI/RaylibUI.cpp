@@ -65,13 +65,13 @@ void RaylibUI::drawLoginScreen(Font font, string inputUser, string inputPass, in
     }
 }
 
-void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, MayTram* grid[ROWS][COLS], 
+void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyLinkedList<MayTram*>& dsMay, 
     DoublyLinkedList<User*>& dsTK, DoublyLinkedList<MonAn*>& dsMon, Queue<Order*>& ordersQueue, 
     DoublyLinkedList<CartItem*>& cartList, DoublyLinkedList<DatLich*>& dsDatLich, User* currentUser, int popupState, int activePopInp, 
     string p1, string p2, string p3, string p4, string p5, string p6, string p7, string pMsg, 
     int assignScroll, int selectedMachine, bool isHappyHourActive, AdminController* adminCtrl,
     int vDay, int vMonth, int vYear, int vHour, bool isVoucherApplied, int doanhThuMode, string selectedDoanhThuMoc, int doanhThuScroll, int breakdownScroll,
-    Vector<PhieuDoanhThu>& dsMoc, DoanhThuTongHop& dt) 
+    Vector<PhieuDoanhThu>& dsMoc, DoanhThuTongHop& dt, int machinePage) 
 {
     DrawRectangle(0, 0, 1920, 50, DARKGRAY); 
     
@@ -133,7 +133,15 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, MayTram
     if (isAdmin) {
         if (currentTab == 0) {
             DrawTextEx(font, "SƠ ĐỒ PHÒNG MÁY", {100, contentY}, 35, 1, DARKBLUE);
-            drawGrid2D(font, grid, 270, contentY + 80);
+            drawGrid2D(font, dsMay, 270, 180, machinePage);
+
+            int totalPages = (dsMay.getSize() + MACHINES_PER_PAGE - 1) / MACHINES_PER_PAGE;
+            if (totalPages < 1) totalPages = 1;
+            DrawRectangle(1400, 105, 45, 38, machinePage > 0 ? DARKBLUE : LIGHTGRAY);
+            DrawTextEx(font, "<", {1416, 112}, 24, 1, WHITE);
+            DrawTextEx(font, TextFormat("Trang %d / %d", machinePage + 1, totalPages), {1460, 113}, 22, 1, DARKBLUE);
+            DrawRectangle(1610, 105, 45, 38, (machinePage + 1 < totalPages) ? DARKBLUE : LIGHTGRAY);
+            DrawTextEx(font, ">", {1626, 112}, 24, 1, WHITE);
 
             DrawTextEx(font, "Trạng thái:", {170, 950}, 25, 1, BLACK);
             DrawRectangle(320, 950, 30, 30, GREEN); DrawTextEx(font, "Trống", {360, 952}, 25, 1, DARKGRAY);
@@ -436,13 +444,12 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, MayTram
         DrawTextEx(font, TextFormat("Số dư hiện tại: %.0f VNĐ", currentSoDu), {100, contentY + 50}, 35, 1, BLUE);
 
         int loaiMay = 0, idMay = -1;
-        for (int r = 0; r < ROWS; r++) {
-            for (int c = 0; c < COLS; c++) {
-                if (grid[r][c]->getCurrentClient() != nullptr && 
-                    grid[r][c]->getCurrentClient()->getUsername() == currentUser->getUsername()) {
-                    idMay = grid[r][c]->getId(); 
-                    loaiMay = grid[r][c]->getLoaiMay(); 
-                }
+        for (Node<MayTram*>* q = dsMay.getHead(); q != nullptr; q = q->next) {
+            if (q->data->getCurrentClient() != nullptr &&
+                q->data->getCurrentClient()->getUsername() == currentUser->getUsername()) {
+                idMay = q->data->getId();
+                loaiMay = q->data->getLoaiMay();
+                break;
             }
         }
 
@@ -798,12 +805,15 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, MayTram
             DrawTextEx(font, TextFormat("BẢNG ĐIỀU KHIỂN MÁY %d", selectedMachine), {800, 280}, 28, 1, DARKBLUE);
 
             string sUser = ""; double sSoDu = 0; int sLoai = 0;
-            for(int r=0;r<ROWS;r++) for(int c=0;c<COLS;c++) if(grid[r][c]->getId() == selectedMachine) {
-                if (grid[r][c]->getCurrentClient()) {
-                    sUser = grid[r][c]->getCurrentClient()->getUsername();
-                    sSoDu = grid[r][c]->getCurrentClient()->getSoDu();
+            for (Node<MayTram*>* q = dsMay.getHead(); q != nullptr; q = q->next) {
+                if (q->data->getId() == selectedMachine) {
+                    if (q->data->getCurrentClient()) {
+                        sUser = q->data->getCurrentClient()->getUsername();
+                        sSoDu = q->data->getCurrentClient()->getSoDu();
+                    }
+                    sLoai = q->data->getLoaiMay();
+                    break;
                 }
-                sLoai = grid[r][c]->getLoaiMay();
             }
 
             DrawTextEx(font, TextFormat("Khách hàng: %s", sUser.c_str()), {750, 340}, 25, 1, BLACK);
@@ -988,17 +998,25 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, MayTram
     }
 }
 
-void RaylibUI::drawGrid2D(Font font, MayTram* grid[ROWS][COLS], int offsetX, int offsetY) {
+void RaylibUI::drawGrid2D(Font font, DoublyLinkedList<MayTram*>& dsMay, int offsetX, int offsetY, int machinePage) {
     int boxWidth = 100, boxHeight = 120, paddingX = 30, paddingY = 40, centerGap = 120; 
 
-    for (int i = 0; i < ROWS; i++) {
-        for (int j = 0; j < COLS; j++) {
+    int startIdx = machinePage * MACHINES_PER_PAGE;
+    int endIdx = startIdx + MACHINES_PER_PAGE;
+    int idx = 0;
+
+    for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
+        if (idx >= startIdx && idx < endIdx) {
+            MayTram* m = p->data;
+            int localIdx = idx - startIdx;
+            int i = localIdx / GRID_COLS;
+            int j = localIdx % GRID_COLS;
             int extraSpace = (j >= 5) ? centerGap : 0;
             int x = offsetX + j * (boxWidth + paddingX) + extraSpace;
             int y = offsetY + i * (boxHeight + paddingY);
 
-            int trangThai = grid[i][j]->getTrangThai();
-            int loaiMay = grid[i][j]->getLoaiMay();
+            int trangThai = m->getTrangThai();
+            int loaiMay = m->getLoaiMay();
 
             Color statusColor;
             if (trangThai == 0) statusColor = GREEN;
@@ -1018,16 +1036,17 @@ void RaylibUI::drawGrid2D(Font font, MayTram* grid[ROWS][COLS], int offsetX, int
             float typeWidth = MeasureTextEx(font, typeName, 20, 1).x;
             DrawTextEx(font, typeName, {(float)(x + (boxWidth - typeWidth) / 2), (float)(y + 5)}, 20, 1, BLACK);
 
-            const char* idText = TextFormat("%d", grid[i][j]->getId());
+            const char* idText = TextFormat("%d", m->getId());
             float idWidth = MeasureTextEx(font, idText, 35, 1).x;
             DrawTextEx(font, idText, {(float)(x + (boxWidth - idWidth) / 2), (float)(y + 60)}, 35, 1, WHITE);
             
             if (trangThai == 2 && ((int)(GetTime() * 4) % 2 == 0)) {
                 DrawRectangleLinesEx({(float)x, (float)y, (float)boxWidth, (float)boxHeight}, 3, YELLOW);
             }
-            if ((trangThai == 1 || trangThai == 3) && grid[i][j]->getCurrentClient() != nullptr) { 
-                DrawTextEx(font, grid[i][j]->getCurrentClient()->getUsername().c_str(), {(float)x+5, (float)y+95}, 16, 1, WHITE);
+            if ((trangThai == 1 || trangThai == 3) && m->getCurrentClient() != nullptr) { 
+                DrawTextEx(font, m->getCurrentClient()->getUsername().c_str(), {(float)x+5, (float)y+95}, 16, 1, WHITE);
             }
         }
+        idx++;
     }
 }

@@ -27,8 +27,8 @@ public:
     static void loadOrders(const string& filename, Queue<Order*>& ordersQueue);
     static void saveOrders(const string& filename, Queue<Order*>& ordersQueue);
 
-    static void loadGrid(const string& filename, MayTram* grid[ROWS][COLS], DoublyLinkedList<User*>& dsTaiKhoan);
-    static void saveGrid(const string& filename, MayTram* grid[ROWS][COLS]);
+    static void loadGrid(const string& filename, DoublyLinkedList<MayTram*>& dsMay, DoublyLinkedList<User*>& dsTaiKhoan);
+    static void saveGrid(const string& filename, DoublyLinkedList<MayTram*>& dsMay);
 
     static void loadBookings(const string& filename, DoublyLinkedList<DatLich*>& dsDatLich);
     static void saveBookings(const string& filename, DoublyLinkedList<DatLich*>& dsDatLich);

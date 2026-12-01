@@ -16,12 +16,12 @@ using namespace std;
 class ClientController {
 private:
     DoublyLinkedList<User*>& dsTaiKhoan;
-    MayTram* (*grid)[COLS];
+    DoublyLinkedList<MayTram*>& dsMay;
     Client* findClientByPhone(const string& username);
     MayTram* findMachineByUsername(const string& username);
 
 public:
-    ClientController(DoublyLinkedList<User*>& users, MayTram* g[ROWS][COLS]);
+    ClientController(DoublyLinkedList<User*>& users, DoublyLinkedList<MayTram*>& machines);
 
     static double getTickRate(int loaiMay, bool isHappyHour);
     

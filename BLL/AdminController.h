@@ -49,13 +49,15 @@ private:
     DoublyLinkedList<User*>& dsTaiKhoan;
     DoublyLinkedList<DatLich*>& dsDatLich;
     DoublyLinkedList<MonAn*>& dsMon;
-    MayTram* (*grid)[COLS]; 
+    DoublyLinkedList<MayTram*>& dsMay;
     User* findUserByPhone(const string& phone);
     Client* findClientByPhone(const string& phone);
-    MayTram* findMachineById(int id);
 public:
-    AdminController(DoublyLinkedList<User*>& users, DoublyLinkedList<DatLich*>& bookings, DoublyLinkedList<MonAn*>& foods, MayTram* g[ROWS][COLS]);
-    
+    MayTram* findMachineById(int id);
+
+    AdminController(DoublyLinkedList<User*>& users, DoublyLinkedList<DatLich*>& bookings,
+                    DoublyLinkedList<MonAn*>& foods, DoublyLinkedList<MayTram*>& machines);
+                    
     Client* findClientById(int id);    
     MayTram* findMachineByUsername(const string& username);
 

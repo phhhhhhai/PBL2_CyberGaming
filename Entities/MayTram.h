@@ -3,9 +3,6 @@
 
 #include "Client.h"
 
-const int ROWS = 4;
-const int COLS = 10;
-
 class MayTram {
 private:
     int id;

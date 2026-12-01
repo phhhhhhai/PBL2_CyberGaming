@@ -4,10 +4,9 @@
 #include <algorithm>
 #include "ClientController.h"
 
-AdminController::AdminController(DoublyLinkedList<User*>& users, DoublyLinkedList<DatLich*>& bookings, DoublyLinkedList<MonAn*>& foods, MayTram* g[ROWS][COLS]) 
-    : dsTaiKhoan(users), dsDatLich(bookings), dsMon(foods) {
-    this->grid = g;
-}
+AdminController::AdminController(DoublyLinkedList<User*>& users, DoublyLinkedList<DatLich*>& bookings,
+                                 DoublyLinkedList<MonAn*>& foods, DoublyLinkedList<MayTram*>& machines)
+    : dsTaiKhoan(users), dsDatLich(bookings), dsMon(foods), dsMay(machines) {}
 
 User* AdminController::findUserByPhone(const string& phone) {
     for (Node<User*>* p = dsTaiKhoan.getHead(); p != nullptr; p = p->next) {
@@ -30,20 +29,17 @@ Client* AdminController::findClientById(int id) {
 }
 
 MayTram* AdminController::findMachineById(int id) {
-    for (int r = 0; r < ROWS; r++) {
-        for (int c = 0; c < COLS; c++) {
-            if (grid[r][c]->getId() == id) return grid[r][c];
-        }
+    for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
+        if (p->data->getId() == id) return p->data;
     }
     return nullptr;
 }
 
 MayTram* AdminController::findMachineByUsername(const string& username) {
-    for (int r = 0; r < ROWS; r++) {
-        for (int c = 0; c < COLS; c++) {
-            if (grid[r][c]->getCurrentClient() != nullptr && grid[r][c]->getCurrentClient()->getUsername() == username) {
-                return grid[r][c];
-            }
+    for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
+        if (p->data->getCurrentClient() != nullptr &&
+            p->data->getCurrentClient()->getUsername() == username) {
+            return p->data;
         }
     }
     return nullptr;
@@ -333,7 +329,8 @@ int AdminController::validateAndSaveBooking(string phone, string idMayStr, strin
 
         if (gio < 7 || gio >= 22) return -9; 
         if (gio * 60 + phut + thoiLuong > 22 * 60) return -13;
-        if (idMay < 31 || idMay > 40) return -4; 
+        MayTram* targetM = findMachineById(idMay);
+        if (targetM == nullptr || targetM->getLoaiMay() != 2) return -4;
 
         int bookTotalDays = tinhTongSoNgay(d, m, y);
 
@@ -469,20 +466,19 @@ Vector<string> AdminController::addVirtualMinutes(int mins, int& vDay, int& vMon
     Vector<string> kickedUsers;
     int skipSeconds = mins * 60;    
     
-    for (int r = 0; r < ROWS; r++) {
-        for (int c = 0; c < COLS; c++) {
-            if (grid[r][c]->getTrangThai() == 1 && grid[r][c]->getCurrentClient() != nullptr) {
-                string u = grid[r][c]->getCurrentClient()->getUsername();
-                double rRate = ClientController::getTickRate(grid[r][c]->getLoaiMay(), isHappyHourActive);
-                double amount = rRate * skipSeconds;
-                if (mins > 0) {
-                    Client* cUser = findClientByPhone(u);
-                    bool ok = (cUser != nullptr) ? cUser->truTien(amount) : false;
-                    if (!ok) {
-                        kickedUsers.push_back(u); 
-                        grid[r][c]->freeMachine();
-                        grid[r][c]->setTrangThai(2); 
-                    }
+    for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
+        MayTram* m = p->data;
+        if (m->getTrangThai() == 1 && m->getCurrentClient() != nullptr) {
+            string u = m->getCurrentClient()->getUsername();
+            double rRate = ClientController::getTickRate(m->getLoaiMay(), isHappyHourActive);
+            double amount = rRate * skipSeconds;
+            if (mins > 0) {
+                Client* cUser = findClientByPhone(u);
+                bool ok = (cUser != nullptr) ? cUser->truTien(amount) : false;
+                if (!ok) {
+                    kickedUsers.push_back(u); 
+                    m->freeMachine();
+                    m->setTrangThai(2); 
                 }
             }
         }
@@ -516,15 +512,14 @@ Vector<string> AdminController::addVirtualMinutes(int mins, int& vDay, int& vMon
     }
     
     if (vHour < 7 || vHour >= 22 || mins >= 1440) {
-        for (int r = 0; r < ROWS; r++) {
-            for (int c = 0; c < COLS; c++) {
-                if (grid[r][c]->getTrangThai() != 0) { 
-                    if (grid[r][c]->getCurrentClient() != nullptr) {
-                        kickedUsers.push_back(grid[r][c]->getCurrentClient()->getUsername()); 
-                        grid[r][c]->freeMachine();
-                    }
-                    grid[r][c]->setTrangThai(0); 
+        for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
+            MayTram* m = p->data;
+            if (m->getTrangThai() != 0) { 
+                if (m->getCurrentClient() != nullptr) {
+                    kickedUsers.push_back(m->getCurrentClient()->getUsername()); 
+                    m->freeMachine();
                 }
+                m->setTrangThai(0); 
             }
         }
     }
@@ -536,7 +531,7 @@ Vector<string> AdminController::addVirtualMinutes(int mins, int& vDay, int& vMon
         }
     }
     if (mins > 0 || (vHour < 7 || vHour >= 22)) {
-        FileManager::saveGrid("Data/MayTram.txt", grid);
+        FileManager::saveGrid("Data/MayTram.txt", dsMay);
         FileManager::saveBookings("Data/Booking.txt", dsDatLich);
     }
     return kickedUsers;

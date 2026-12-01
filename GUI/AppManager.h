@@ -32,7 +32,8 @@ private:
     AdminController* adminCtrl;
     ClientController* clientCtrl;
 
-    MayTram* grid[ROWS][COLS];
+    DoublyLinkedList<MayTram*> dsMay;
+    int machinePage = 0;
 
     int appState;          
     int currentTab;        
