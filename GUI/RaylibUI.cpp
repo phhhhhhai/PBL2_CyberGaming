@@ -133,9 +133,15 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
     if (isAdmin) {
         if (currentTab == 0) {
             DrawTextEx(font, "SƠ ĐỒ PHÒNG MÁY", {100, contentY}, 35, 1, DARKBLUE);
-            drawGrid2D(font, dsMay, 270, 180, machinePage);
+            DrawRectangle(1015, 105, 160, 38, SKYBLUE);
+            DrawTextEx(font, "KHÔI PHỤC", {1040, 113}, 22, 1, BLACK);
+            DrawRectangle(1190, 105, 185, 38, GREEN);
+            DrawTextEx(font, "+ THÊM MÁY", {1215, 113}, 22, 1, BLACK);
 
-            int totalPages = (dsMay.getSize() + MACHINES_PER_PAGE - 1) / MACHINES_PER_PAGE;
+            Vector<MayTram*> dsHoatDong = adminCtrl->layDanhSachMayHoatDong();
+            drawGrid2D(font, dsHoatDong, 270, 180, machinePage);
+
+            int totalPages = (dsHoatDong.size() + MACHINES_PER_PAGE - 1) / MACHINES_PER_PAGE;
             if (totalPages < 1) totalPages = 1;
             DrawRectangle(1400, 105, 45, 38, machinePage > 0 ? DARKBLUE : LIGHTGRAY);
             DrawTextEx(font, "<", {1416, 112}, 24, 1, WHITE);
@@ -920,7 +926,9 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
             DrawRectangleLines(700, 300, 520, 450, DARKBLUE);
             
             if (popupState == 1) { 
-                DrawTextEx(font, TextFormat("XẾP MÁY %d CHO KHÁCH", selectedMachine), {800, 330}, 28, 1, DARKBLUE);
+                DrawTextEx(font, TextFormat("XẾP MÁY %d CHO KHÁCH", selectedMachine), {730, 330}, 24, 1, DARKBLUE);
+                DrawRectangle(1065, 325, 125, 35, RED);
+                DrawTextEx(font, "XÓA MÁY", {1080, 333}, 20, 1, WHITE);
                 DrawTextEx(font, "Chọn khách hàng đang rảnh:", {750, 370}, 22, 1, DARKGRAY);
                 
                 Vector<User*> dsRanh = adminCtrl->layDanhSachKhachRanh();
@@ -972,6 +980,49 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
                 drawInputField(450, "Tên món mới:", p1, 1);
                 drawInputField(540, "Đơn giá mới (VNĐ):", p2, 2);
             }
+            else if (popupState == 17) {
+                DrawTextEx(font, "THÊM MÁY TRẠM MỚI", {810, 330}, 28, 1, DARKBLUE);
+                DrawTextEx(font, "Chọn loại máy muốn thêm:", {750, 400}, 22, 1, DARKGRAY);
+
+                Rectangle btnSTD = {750, 450, 125, 65};
+                Rectangle btnVIP = {895, 450, 125, 65};
+                Rectangle btnSTR = {1040, 450, 125, 65};
+
+                DrawRectangleRec(btnSTD, (activePopInp == 0) ? DARKBLUE : LIGHTGRAY);
+                DrawTextEx(font, "STD", {790, 470}, 24, 1, (activePopInp == 0) ? WHITE : BLACK);
+
+                DrawRectangleRec(btnVIP, (activePopInp == 1) ? DARKBLUE : LIGHTGRAY);
+                DrawTextEx(font, "VIP", {938, 470}, 24, 1, (activePopInp == 1) ? WHITE : BLACK);
+
+                DrawRectangleRec(btnSTR, (activePopInp == 2) ? DARKBLUE : LIGHTGRAY);
+                DrawTextEx(font, "STR", {1080, 470}, 24, 1, (activePopInp == 2) ? WHITE : BLACK);
+            }
+            else if (popupState == 18) {
+                DrawTextEx(font, TextFormat("XÁC NHẬN XÓA MÁY %d", selectedMachine), {790, 330}, 28, 1, RED);
+                DrawTextEx(font, "Máy trạm sẽ bị xóa khỏi sơ đồ.\nBạn có chắc chắn muốn tiếp tục?", {750, 450}, 24, 1, BLACK);
+            }
+            else if (popupState == 19) {
+                DrawTextEx(font, "KHÔI PHỤC MÁY TRẠM", {810, 330}, 28, 1, DARKBLUE);
+                DrawTextEx(font, "Chọn máy trạm muốn khôi phục:", {750, 370}, 22, 1, DARKGRAY);
+
+                Vector<MayTram*> dsXoa = adminCtrl->layDanhSachMayDaXoa();
+                int countDeleted = dsXoa.size();
+                float listY = 392;
+                for (int i = assignScroll; i < countDeleted && i < assignScroll + 5; i++) {
+                    MayTram* m = dsXoa[i];
+                    Rectangle itemRec = {750, listY, 370, 38};
+                    bool isSelected = (selectedMachine == m->getId());
+                    DrawRectangleRec(itemRec, isSelected ? SKYBLUE : LIGHTGRAY);
+                    DrawRectangleLinesEx(itemRec, 1, DARKGRAY);
+
+                    const char* typeName = (m->getLoaiMay() == 0) ? "STD" : (m->getLoaiMay() == 1 ? "VIP" : "STR");
+                    DrawTextEx(font, TextFormat("Máy %d - %s", m->getId(), typeName), {765, listY + 9}, 21, 1, BLACK);
+                    listY += 42;
+                }
+                if (countDeleted == 0) DrawTextEx(font, "Không có máy nào đã xóa!", {750, 450}, 22, 1, GRAY);
+                DrawRectangle(1130, 392, 40, 38, GRAY); DrawTextEx(font, "/\\", {1140, 401}, 20, 1, WHITE);
+                DrawRectangle(1130, 560, 40, 38, GRAY); DrawTextEx(font, "\\/", {1140, 569}, 20, 1, WHITE);
+            }
 
             if (!pMsg.empty()) DrawTextEx(font, pMsg.c_str(), {750, 610}, 20, 1, RED);
             
@@ -998,55 +1049,50 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
     }
 }
 
-void RaylibUI::drawGrid2D(Font font, DoublyLinkedList<MayTram*>& dsMay, int offsetX, int offsetY, int machinePage) {
-    int boxWidth = 100, boxHeight = 120, paddingX = 30, paddingY = 40, centerGap = 120; 
-
+void RaylibUI::drawGrid2D(Font font, Vector<MayTram*>& dsMayHoatDong, int offsetX, int offsetY, int machinePage) {
+    int boxWidth = 100, boxHeight = 120, paddingX = 30, paddingY = 40, centerGap = 120;
     int startIdx = machinePage * MACHINES_PER_PAGE;
     int endIdx = startIdx + MACHINES_PER_PAGE;
-    int idx = 0;
 
-    for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
-        if (idx >= startIdx && idx < endIdx) {
-            MayTram* m = p->data;
-            int localIdx = idx - startIdx;
-            int i = localIdx / GRID_COLS;
-            int j = localIdx % GRID_COLS;
-            int extraSpace = (j >= 5) ? centerGap : 0;
-            int x = offsetX + j * (boxWidth + paddingX) + extraSpace;
-            int y = offsetY + i * (boxHeight + paddingY);
+    for (int idx = startIdx; idx < endIdx && idx < dsMayHoatDong.size(); idx++) {
+        MayTram* m = dsMayHoatDong[idx];
+        int localIdx = idx - startIdx;
+        int i = localIdx / GRID_COLS;
+        int j = localIdx % GRID_COLS;
+        int extraSpace = (j >= 5) ? centerGap : 0;
+        int x = offsetX + j * (boxWidth + paddingX) + extraSpace;
+        int y = offsetY + i * (boxHeight + paddingY);
 
-            int trangThai = m->getTrangThai();
-            int loaiMay = m->getLoaiMay();
+        int trangThai = m->getTrangThai();
+        int loaiMay = m->getLoaiMay();
 
-            Color statusColor;
-            if (trangThai == 0) statusColor = GREEN;
-            else if (trangThai == 1) statusColor = RED;
-            else if (trangThai == 3) statusColor = BLUE; 
-            else statusColor = ORANGE;
+        Color statusColor;
+        if (trangThai == 0) statusColor = GREEN;
+        else if (trangThai == 1) statusColor = RED;
+        else if (trangThai == 3) statusColor = BLUE;
+        else statusColor = ORANGE;
 
-            Color typeColor;
-            const char* typeName = (loaiMay == 0) ? "STD" : (loaiMay == 1 ? "VIP" : "STR");
-            typeColor = (loaiMay == 0) ? LIGHTGRAY : (loaiMay == 1 ? GOLD : SKYBLUE);
+        Color typeColor;
+        const char* typeName = (loaiMay == 0) ? "STD" : (loaiMay == 1 ? "VIP" : "STR");
+        typeColor = (loaiMay == 0) ? LIGHTGRAY : (loaiMay == 1 ? GOLD : SKYBLUE);
 
-            DrawRectangle(x, y + 30, boxWidth, boxHeight - 30, statusColor);
-            DrawRectangle(x, y, boxWidth, 30, typeColor);
-            DrawRectangleLines(x, y, boxWidth, boxHeight, DARKGRAY);
-            DrawLine(x, y + 30, x + boxWidth, y + 30, DARKGRAY); 
+        DrawRectangle(x, y + 30, boxWidth, boxHeight - 30, statusColor);
+        DrawRectangle(x, y, boxWidth, 30, typeColor);
+        DrawRectangleLines(x, y, boxWidth, boxHeight, DARKGRAY);
+        DrawLine(x, y + 30, x + boxWidth, y + 30, DARKGRAY);
 
-            float typeWidth = MeasureTextEx(font, typeName, 20, 1).x;
-            DrawTextEx(font, typeName, {(float)(x + (boxWidth - typeWidth) / 2), (float)(y + 5)}, 20, 1, BLACK);
+        float typeWidth = MeasureTextEx(font, typeName, 20, 1).x;
+        DrawTextEx(font, typeName, {(float)(x + (boxWidth - typeWidth) / 2), (float)(y + 5)}, 20, 1, BLACK);
 
-            const char* idText = TextFormat("%d", m->getId());
-            float idWidth = MeasureTextEx(font, idText, 35, 1).x;
-            DrawTextEx(font, idText, {(float)(x + (boxWidth - idWidth) / 2), (float)(y + 60)}, 35, 1, WHITE);
-            
-            if (trangThai == 2 && ((int)(GetTime() * 4) % 2 == 0)) {
-                DrawRectangleLinesEx({(float)x, (float)y, (float)boxWidth, (float)boxHeight}, 3, YELLOW);
-            }
-            if ((trangThai == 1 || trangThai == 3) && m->getCurrentClient() != nullptr) { 
-                DrawTextEx(font, m->getCurrentClient()->getUsername().c_str(), {(float)x+5, (float)y+95}, 16, 1, WHITE);
-            }
+        const char* idText = TextFormat("%d", m->getId());
+        float idWidth = MeasureTextEx(font, idText, 35, 1).x;
+        DrawTextEx(font, idText, {(float)(x + (boxWidth - idWidth) / 2), (float)(y + 60)}, 35, 1, WHITE);
+
+        if (trangThai == 2 && ((int)(GetTime() * 4) % 2 == 0)) {
+            DrawRectangleLinesEx({(float)x, (float)y, (float)boxWidth, (float)boxHeight}, 3, YELLOW);
         }
-        idx++;
+        if ((trangThai == 1 || trangThai == 3) && m->getCurrentClient() != nullptr) {
+            DrawTextEx(font, m->getCurrentClient()->getUsername().c_str(), {(float)x + 5, (float)y + 95}, 16, 1, WHITE);
+        }
     }
 }

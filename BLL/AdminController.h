@@ -53,7 +53,14 @@ private:
     User* findUserByPhone(const string& phone);
     Client* findClientByPhone(const string& phone);
 public:
-    MayTram* findMachineById(int id);
+    MayTram* findMachineById(int id, bool includeDeleted = false);
+
+    int addMayTram(int loaiMay);
+    int deleteMayTram(int idMay);
+
+    int restoreMayTram(int idMay);
+    Vector<MayTram*> layDanhSachMayHoatDong();
+    Vector<MayTram*> layDanhSachMayDaXoa();
 
     AdminController(DoublyLinkedList<User*>& users, DoublyLinkedList<DatLich*>& bookings,
                     DoublyLinkedList<MonAn*>& foods, DoublyLinkedList<MayTram*>& machines);
