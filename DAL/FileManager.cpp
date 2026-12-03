@@ -61,10 +61,10 @@ void FileManager::loadGrid(const string& filename, DoublyLinkedList<MayTram*>& d
     ifstream file(filename);
     if (!file.is_open()) return;
 
-    int id, loaiMay, trangThai, userId;
-    while (file >> id >> loaiMay >> trangThai >> userId) {
-        MayTram* m = new MayTram(id, loaiMay, trangThai);
-        if (userId != 0) {
+    int id, loaiMay, trangThai, userId, status;
+    while (file >> id >> loaiMay >> trangThai >> userId >> status) {
+        MayTram* m = new MayTram(id, loaiMay, trangThai, status);
+        if (userId != 0 && status == 1) {
             for (Node<User*>* p = dsTaiKhoan.getHead(); p != nullptr; p = p->next) {
                 if (p->data->getId() == userId) {
                     Client* c = dynamic_cast<Client*>(p->data);
@@ -90,8 +90,10 @@ void FileManager::saveGrid(const string& filename, DoublyLinkedList<MayTram*>& d
              << m->getTrangThai() << " ";
 
         Client* c = m->getCurrentClient();
-        if (c != nullptr) file << c->getId() << "\n";
-        else file << "0\n";
+        if (c != nullptr) file << c->getId() << " ";
+        else file << "0 ";
+
+        file << m->getStatus() << "\n";
     }
     file.close();
 }

@@ -38,7 +38,7 @@ public:
         int assignScroll, int selectedMachine, bool isHappyHourActive, AdminController* adminCtrl,
         int vDay, int vMonth, int vYear, int vHour, bool isVoucherApplied, int doanhThuMode, string selectedDoanhThuMoc, int doanhThuScroll, int breakdownScroll,
         Vector<PhieuDoanhThu>& dsMoc, DoanhThuTongHop& dt, int machinePage);
-    static void drawGrid2D(Font font, DoublyLinkedList<MayTram*>& dsMay, int offsetX, int offsetY, int machinePage);
+    static void drawGrid2D(Font font, Vector<MayTram*>& dsMayHoatDong, int offsetX, int offsetY, int machinePage);
 
     static void drawOrderManagement(Font font, Order dsOrders[], int soLuongOrder, float contentY);
     static void drawClientMenuModal(Font font, MonAn dsMon[], int soLuongMon, int menuScroll);

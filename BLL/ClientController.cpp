@@ -12,7 +12,8 @@ Client* ClientController::findClientByPhone(const string& username) {
 
 MayTram* ClientController::findMachineByUsername(const string& username) {
     for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
-        if (p->data->getCurrentClient() != nullptr &&
+        if (p->data->getStatus() == 1 &&
+            p->data->getCurrentClient() != nullptr &&
             p->data->getCurrentClient()->getUsername() == username) {
             return p->data;
         }

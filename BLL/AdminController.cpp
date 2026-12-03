@@ -28,16 +28,19 @@ Client* AdminController::findClientById(int id) {
     return nullptr;
 }
 
-MayTram* AdminController::findMachineById(int id) {
+MayTram* AdminController::findMachineById(int id, bool includeDeleted) {
     for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
-        if (p->data->getId() == id) return p->data;
+        if (p->data->getId() == id && (includeDeleted || p->data->getStatus() == 1)) {
+            return p->data;
+        }
     }
     return nullptr;
 }
 
 MayTram* AdminController::findMachineByUsername(const string& username) {
     for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
-        if (p->data->getCurrentClient() != nullptr &&
+        if (p->data->getStatus() == 1 &&
+            p->data->getCurrentClient() != nullptr &&
             p->data->getCurrentClient()->getUsername() == username) {
             return p->data;
         }
@@ -329,8 +332,9 @@ int AdminController::validateAndSaveBooking(string phone, string idMayStr, strin
 
         if (gio < 7 || gio >= 22) return -9; 
         if (gio * 60 + phut + thoiLuong > 22 * 60) return -13;
-        MayTram* targetM = findMachineById(idMay);
+        MayTram* targetM = findMachineById(idMay, true);
         if (targetM == nullptr || targetM->getLoaiMay() != 2) return -4;
+        if (targetM->getStatus() == 0) return -18;
 
         int bookTotalDays = tinhTongSoNgay(d, m, y);
 
@@ -468,6 +472,7 @@ Vector<string> AdminController::addVirtualMinutes(int mins, int& vDay, int& vMon
     
     for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
         MayTram* m = p->data;
+        if (m->getStatus() == 0) continue;
         if (m->getTrangThai() == 1 && m->getCurrentClient() != nullptr) {
             string u = m->getCurrentClient()->getUsername();
             double rRate = ClientController::getTickRate(m->getLoaiMay(), isHappyHourActive);
@@ -1068,4 +1073,57 @@ Vector<string> AdminController::layCacMocThoiGianBill(int userId, Queue<Order*>&
         }
     }
     return bills;
+}
+
+int AdminController::addMayTram(int loaiMay) {
+    if (loaiMay < 0 || loaiMay > 2) return -1;
+    int maxId = 0;
+    for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
+        if (p->data->getId() > maxId) maxId = p->data->getId();
+    }
+    MayTram* m = new MayTram(maxId + 1, loaiMay, 0);
+    dsMay.addTail(m);
+    return m->getId();
+}
+
+int AdminController::deleteMayTram(int idMay) {
+    MayTram* target = findMachineById(idMay);
+    if (target == nullptr) return -1;
+    if (target->getTrangThai() != 0) return -2;
+
+    for (Node<DatLich*>* b = dsDatLich.getHead(); b != nullptr; b = b->next) {
+        if (b->data->getIdMay() == idMay && (b->data->getTrangThai() == 0 || b->data->getTrangThai() == 1)) {
+            return -3;
+        }
+    }
+
+    target->setStatus(0);
+    return 1;
+}
+
+int AdminController::restoreMayTram(int idMay) {
+    for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
+        if (p->data->getId() == idMay && p->data->getStatus() == 0) {
+            p->data->setStatus(1);
+            p->data->setTrangThai(0);
+            return 1;
+        }
+    }
+    return -1;
+}
+
+Vector<MayTram*> AdminController::layDanhSachMayHoatDong() {
+    Vector<MayTram*> res;
+    for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
+        if (p->data->getStatus() == 1) res.push_back(p->data);
+    }
+    return res;
+}
+
+Vector<MayTram*> AdminController::layDanhSachMayDaXoa() {
+    Vector<MayTram*> res;
+    for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
+        if (p->data->getStatus() == 0) res.push_back(p->data);
+    }
+    return res;
 }
