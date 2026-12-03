@@ -57,45 +57,41 @@ void FileManager::saveMenu(const string& filename, DoublyLinkedList<MonAn*>& dsM
     file.close();
 }
 
-void FileManager::loadGrid(const string& filename, MayTram* grid[ROWS][COLS], DoublyLinkedList<User*>& dsTaiKhoan) {
+void FileManager::loadGrid(const string& filename, DoublyLinkedList<MayTram*>& dsMay, DoublyLinkedList<User*>& dsTaiKhoan) {
     ifstream file(filename);
     if (!file.is_open()) return;
 
-    for (int i = 0; i < ROWS; i++) {
-        for (int j = 0; j < COLS; j++) {
-            int id, loaiMay, trangThai, userId; 
-
-            file >> id >> loaiMay >> trangThai >> userId;
-            
-            grid[i][j] = new MayTram(id, loaiMay, trangThai);
-
-            if (userId != 0) { 
-                for (Node<User*>* p = dsTaiKhoan.getHead(); p != nullptr; p = p->next) {
-                    if (p->data->getId() == userId) { 
-                        // Ép kiểu để lấy đúng đối tượng Client
-                        Client* c = dynamic_cast<Client*>(p->data);
-                        if (c != nullptr) grid[i][j]->assignClient(c);
-                        break;
+    int id, loaiMay, trangThai, userId;
+    while (file >> id >> loaiMay >> trangThai >> userId) {
+        MayTram* m = new MayTram(id, loaiMay, trangThai);
+        if (userId != 0) {
+            for (Node<User*>* p = dsTaiKhoan.getHead(); p != nullptr; p = p->next) {
+                if (p->data->getId() == userId) {
+                    Client* c = dynamic_cast<Client*>(p->data);
+                    if (c != nullptr) {
+                        m->assignClient(c);
+                        m->setTrangThai(trangThai);
                     }
+                    break;
                 }
             }
         }
+        dsMay.addTail(m);
     }
     file.close();
 }
 
-void FileManager::saveGrid(const string& filename, MayTram* grid[ROWS][COLS]) {
+void FileManager::saveGrid(const string& filename, DoublyLinkedList<MayTram*>& dsMay) {
     ofstream file(filename);
-    for (int i = 0; i < ROWS; i++) {
-        for (int j = 0; j < COLS; j++) {
-            file << grid[i][j]->getId() << " " 
-                 << grid[i][j]->getLoaiMay() << " " 
-                 << grid[i][j]->getTrangThai() << " ";
-            
-            Client* c = grid[i][j]->getCurrentClient();
-            if (c != nullptr) file << c->getId() << "\n";
-            else file << "0\n";
-        }
+    for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
+        MayTram* m = p->data;
+        file << m->getId() << " "
+             << m->getLoaiMay() << " "
+             << m->getTrangThai() << " ";
+
+        Client* c = m->getCurrentClient();
+        if (c != nullptr) file << c->getId() << "\n";
+        else file << "0\n";
     }
     file.close();
 }

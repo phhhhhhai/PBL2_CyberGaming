@@ -20,6 +20,9 @@ using namespace std;
 
 class RaylibUI {
 public:
+    static const int GRID_COLS = 10;
+    static const int MACHINES_PER_PAGE = 40;
+
     static bool isChangingMachine;
     static int sourceMachineId;
     static bool showConfirmMoveModal;
@@ -28,17 +31,14 @@ public:
     static float moveNotificationTimer;
 
     static void drawLoginScreen(Font font, string inputUser, string inputPass, int activeInput, string loginMessage, DoublyLinkedList<User*>& dsTK, int loginScroll);
-    static void drawWorkspace(Font font, string clockStr, int currentTab, MayTram* grid[ROWS][COLS], 
+    static void drawWorkspace(Font font, string clockStr, int currentTab, DoublyLinkedList<MayTram*>& dsMay, 
         DoublyLinkedList<User*>& dsTK, DoublyLinkedList<MonAn*>& dsMon, Queue<Order*>& ordersQueue, 
         DoublyLinkedList<CartItem*>& cartList, DoublyLinkedList<DatLich*>& dsDatLich, User* currentUser, int popupState, int activePopInp, 
         string p1, string p2, string p3, string p4, string p5, string p6, string p7, string pMsg,
         int assignScroll, int selectedMachine, bool isHappyHourActive, AdminController* adminCtrl,
         int vDay, int vMonth, int vYear, int vHour, bool isVoucherApplied, int doanhThuMode, string selectedDoanhThuMoc, int doanhThuScroll, int breakdownScroll,
-        Vector<PhieuDoanhThu>& dsMoc, DoanhThuTongHop& dt);
-    static void drawGrid2D(Font font, MayTram* grid[ROWS][COLS], int offsetX, int offsetY);
-
-    static void transferMachineData(MayTram grid[ROWS][COLS], int srcId, int destId, const string& filename);
-    static void drawMoveMachineLogic(int screenWidth, int screenHeight, MayTram grid[ROWS][COLS]);
+        Vector<PhieuDoanhThu>& dsMoc, DoanhThuTongHop& dt, int machinePage);
+    static void drawGrid2D(Font font, DoublyLinkedList<MayTram*>& dsMay, int offsetX, int offsetY, int machinePage);
 
     static void drawOrderManagement(Font font, Order dsOrders[], int soLuongOrder, float contentY);
     static void drawClientMenuModal(Font font, MonAn dsMon[], int soLuongMon, int menuScroll);

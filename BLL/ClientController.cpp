@@ -1,9 +1,7 @@
 #include "ClientController.h"
 
-ClientController::ClientController(DoublyLinkedList<User*>& users, MayTram* g[ROWS][COLS]) 
-    : dsTaiKhoan(users) {
-    this->grid = g;
-}
+ClientController::ClientController(DoublyLinkedList<User*>& users, DoublyLinkedList<MayTram*>& machines)
+    : dsTaiKhoan(users), dsMay(machines) {}
 
 Client* ClientController::findClientByPhone(const string& username) {
     for (Node<User*>* p = dsTaiKhoan.getHead(); p != nullptr; p = p->next) {
@@ -13,12 +11,10 @@ Client* ClientController::findClientByPhone(const string& username) {
 }
 
 MayTram* ClientController::findMachineByUsername(const string& username) {
-    for (int i = 0; i < ROWS; i++) {
-        for (int j = 0; j < COLS; j++) {
-            if (grid[i][j]->getCurrentClient() != nullptr && 
-                grid[i][j]->getCurrentClient()->getUsername() == username) {
-                return grid[i][j];
-            }
+    for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
+        if (p->data->getCurrentClient() != nullptr &&
+            p->data->getCurrentClient()->getUsername() == username) {
+            return p->data;
         }
     }
     return nullptr;
@@ -87,20 +83,9 @@ int ClientController::validateLogin(string username, string password, int curren
             if (cObj != nullptr && cObj->getSoDu() <= 0) return -4; 
 
             bool isAssigned = false;
-            for (int r = 0; r < ROWS; r++) {
-                for (int c = 0; c < COLS; c++) {
-                    if (grid[r][c]->getCurrentClient() != nullptr && 
-                        grid[r][c]->getCurrentClient()->getUsername() == username) {
-                        isAssigned = true; 
-                        
-                        if (grid[r][c]->getTrangThai() == 3) {
-                            grid[r][c]->setTrangThai(1);
-                        }
-                        break;
-                    }
-                }
-            }
-            if (!isAssigned) return -5; 
+            MayTram* assignedM = findMachineByUsername(username);
+            if (assignedM == nullptr) return -5;
+            if (assignedM->getTrangThai() == 3) assignedM->setTrangThai(1);
             return 2;
         }
     }

@@ -15,7 +15,7 @@ AppManager::AppManager() {
     secondCounter = 0.0f;
     
     FileManager::loadTaiKhoan("Data/TaiKhoan.txt", dsTaiKhoan);
-    FileManager::loadGrid("Data/MayTram.txt", grid, dsTaiKhoan);
+    FileManager::loadGrid("Data/MayTram.txt", dsMay, dsTaiKhoan);
     FileManager::loadMenu("Data/Menu.txt", dsMon);
     FileManager::loadOrders("Data/Orders.txt", ordersQueue);
     FileManager::loadBookings("Data/Booking.txt", dsDatLich);
@@ -26,8 +26,8 @@ AppManager::AppManager() {
         fTime.close();
     }
 
-    adminCtrl = new AdminController(dsTaiKhoan, dsDatLich, dsMon, grid);
-    clientCtrl = new ClientController(dsTaiKhoan, grid);
+    adminCtrl = new AdminController(dsTaiKhoan, dsDatLich, dsMon, dsMay);
+    clientCtrl = new ClientController(dsTaiKhoan, dsMay);
 }
 
 AppManager::~AppManager() {
@@ -92,7 +92,7 @@ void AppManager::processLogin(Vector2 mousePoint) {
             int res = clientCtrl->validateLogin(inputUser, inputPass, vHour, tempUser);
 
             if (res == 1 || res == 2) {
-                if (res == 2) FileManager::saveGrid("Data/MayTram.txt", grid); 
+                if (res == 2) FileManager::saveGrid("Data/MayTram.txt", dsMay); 
                 
                 appState = 1; 
                 currentUser = tempUser;
@@ -124,7 +124,7 @@ void AppManager::processLogin(Vector2 mousePoint) {
     }
 }
 
-void AppManager::processWorkspace(Vector2 mousePoint, bool isAdmin) {
+void AppManager::processWorkspace(Vector2 mousePoint, bool isAdmin) {  
     if (RaylibUI::showConfirmMoveModal) {
         if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
             Rectangle btnYes = {800, 530, 140, 45};
@@ -133,7 +133,7 @@ void AppManager::processWorkspace(Vector2 mousePoint, bool isAdmin) {
             if (CheckCollisionPointRec(mousePoint, btnYes)) {
                 int res = adminCtrl->changeMachine(RaylibUI::sourceMachineId, RaylibUI::targetMachineId);
                 if (res == 1) {
-                    FileManager::saveGrid("Data/MayTram.txt", grid);
+                    FileManager::saveGrid("Data/MayTram.txt", dsMay);
                 } else if (res == -3) {
                     RaylibUI::moveNotificationMsg = "Tài khoản không đủ tiền cho loại máy này!";
                     RaylibUI::moveNotificationTimer = 2.0f;
@@ -164,18 +164,38 @@ void AppManager::processWorkspace(Vector2 mousePoint, bool isAdmin) {
         if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
             if (CheckCollisionPointRec(mousePoint, {1180, 10, 130, 30})) { popupState = 15; popMsg = ""; }
             if (isAdmin) {
+                if (currentTab == 0) {
+                    int totalPages = (dsMay.getSize() + RaylibUI::MACHINES_PER_PAGE - 1) / RaylibUI::MACHINES_PER_PAGE;
+                    if (totalPages < 1) totalPages = 1;
+                    if (CheckCollisionPointRec(mousePoint, {1400, 105, 45, 38}) && machinePage > 0) {
+                        machinePage--;
+                        return;
+                    }
+                    if (CheckCollisionPointRec(mousePoint, {1610, 105, 45, 38}) && machinePage + 1 < totalPages) {
+                        machinePage++;
+                        return;
+                    }
+                }
+
                 if (RaylibUI::isChangingMachine) {
                     int boxW = 100, boxH = 120, padX = 30, padY = 40, gap = 120, offX = 270, offY = 180;
-                    for (int i = 0; i < ROWS; i++) {
-                        for (int j = 0; j < COLS; j++) {
+                    int startIdx = machinePage * RaylibUI::MACHINES_PER_PAGE;
+                    int endIdx = startIdx + RaylibUI::MACHINES_PER_PAGE;
+                    int idx = 0;
+                    for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
+                        if (idx >= startIdx && idx < endIdx) {
+                            MayTram* m = p->data;
+                            int localIdx = idx - startIdx;
+                            int i = localIdx / RaylibUI::GRID_COLS;
+                            int j = localIdx % RaylibUI::GRID_COLS;
                             int ex = (j >= 5) ? gap : 0;
                             Rectangle rec = {(float)(offX + j*(boxW+padX) + ex), (float)(offY + i*(boxH+padY)), (float)boxW, (float)boxH};
-                            
+
                             if (CheckCollisionPointRec(mousePoint, rec)) {
-                                int clickedId = grid[i][j]->getId();
+                                int clickedId = m->getId();
                                 if (clickedId == RaylibUI::sourceMachineId) {
                                     RaylibUI::isChangingMachine = false;
-                                } else if (grid[i][j]->getTrangThai() == 0) { 
+                                } else if (m->getTrangThai() == 0) { 
                                     RaylibUI::targetMachineId = clickedId;
                                     RaylibUI::showConfirmMoveModal = true;
                                     RaylibUI::isChangingMachine = false;
@@ -187,6 +207,7 @@ void AppManager::processWorkspace(Vector2 mousePoint, bool isAdmin) {
                                 break;
                             }
                         }
+                        idx++;
                     }
                 }
                 else {
@@ -209,23 +230,33 @@ void AppManager::processWorkspace(Vector2 mousePoint, bool isAdmin) {
 
                     if (currentTab == 0) { 
                         int boxW = 100, boxH = 120, padX = 30, padY = 40, gap = 120, offX = 270, offY = 180;
-                        for (int i = 0; i < ROWS; i++) {
-                            for (int j = 0; j < COLS; j++) {
+                        int startIdx = machinePage * RaylibUI::MACHINES_PER_PAGE;
+                        int endIdx = startIdx + RaylibUI::MACHINES_PER_PAGE;
+                        int idx = 0;
+                        for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
+                            if (idx >= startIdx && idx < endIdx) {
+                                MayTram* m = p->data;
+                                int localIdx = idx - startIdx;
+                                int i = localIdx / RaylibUI::GRID_COLS;
+                                int j = localIdx % RaylibUI::GRID_COLS;
                                 int ex = (j >= 5) ? gap : 0;
                                 Rectangle rec = {(float)(offX + j*(boxW+padX) + ex), (float)(offY + i*(boxH+padY)), (float)boxW, (float)boxH};
+
                                 if (CheckCollisionPointRec(mousePoint, rec)) {
-                                    if (grid[i][j]->getTrangThai() == 0) { 
-                                        selectedMachine = grid[i][j]->getId(); 
+                                    if (m->getTrangThai() == 0) {
+                                        selectedMachine = m->getId();
                                         popupState = 1; popInp1 = ""; popMsg = ""; activePopInp = 1; assignScroll = 0;
-                                    } else if (grid[i][j]->getTrangThai() == 2) { 
-                                        grid[i][j]->freeMachine(); 
-                                        FileManager::saveGrid("Data/MayTram.txt", grid);
-                                    } else if (grid[i][j]->getTrangThai() == 1 || grid[i][j]->getTrangThai() == 3) {
-                                        selectedMachine = grid[i][j]->getId();
+                                    } else if (m->getTrangThai() == 2) {
+                                        m->freeMachine();
+                                        FileManager::saveGrid("Data/MayTram.txt", dsMay);
+                                    } else if (m->getTrangThai() == 1 || m->getTrangThai() == 3) {
+                                        selectedMachine = m->getId();
                                         popupState = 10; popMsg = "";
                                     }
+                                    break;
                                 }
                             }
+                            idx++;
                         }
                     }
                     else if (currentTab == 6) {
@@ -367,7 +398,7 @@ void AppManager::processWorkspace(Vector2 mousePoint, bool isAdmin) {
                             if (b->getTrangThai() == 0) {
                                 if (CheckCollisionPointRec(mousePoint, {160 + 1385, startY - 5, 75, 30})) {
                                     if (adminCtrl->deleteBooking(b->getId())) {
-                                        FileManager::saveGrid("Data/MayTram.txt", grid);
+                                        FileManager::saveGrid("Data/MayTram.txt", dsMay);
                                         FileManager::saveBookings("Data/Booking.txt", dsDatLich);
                                     }
                                     break; 
@@ -738,14 +769,9 @@ void AppManager::processPopup(Vector2 mousePoint) {
                 else {
                     int res = adminCtrl->assignSeat(popInp1, selectedMachine);
                     if (res == 1) { 
-                        for (int r = 0; r < ROWS; r++) {
-                            for (int c = 0; c < COLS; c++) {
-                                if (grid[r][c]->getId() == selectedMachine) {
-                                    grid[r][c]->setTrangThai(3);
-                                }
-                            }
-                        }
-                        FileManager::saveGrid("Data/MayTram.txt", grid);
+                        MayTram* m = adminCtrl->findMachineById(selectedMachine);
+                        if (m != nullptr) m->setTrangThai(3);
+                        FileManager::saveGrid("Data/MayTram.txt", dsMay);
                         popupState = 0; selectedMachine = -1; 
                     }
                     else if (res == -4) popMsg = "Khong tim thay SĐT trong he thong!";
@@ -788,7 +814,7 @@ void AppManager::processPopup(Vector2 mousePoint) {
                 bool success = adminCtrl->deleteTaiKhoan(selectedAccountUsername, ordersQueue);
                 if (success) {
                     FileManager::saveBookings("Data/Booking.txt", dsDatLich);
-                    FileManager::saveGrid("Data/MayTram.txt", grid);
+                    FileManager::saveGrid("Data/MayTram.txt", dsMay);
                     FileManager::saveTaiKhoan("Data/TaiKhoan.txt", dsTaiKhoan);
                     FileManager::saveOrders("Data/Orders.txt", ordersQueue); 
                     popupState = 0; selectedAccountUsername = "";
@@ -829,7 +855,7 @@ void AppManager::processPopup(Vector2 mousePoint) {
                 int idMay = clientCtrl->getAssignedMachine(currentUser->getUsername(), loaiMay);
                 if (idMay != -1){
                     clientCtrl->returnMachine(currentUser->getUsername());
-                    FileManager::saveGrid("Data/MayTram.txt", grid);
+                    FileManager::saveGrid("Data/MayTram.txt", dsMay);
                     popupState = 0;
                     appState = 0; 
                     currentUser = nullptr; 
@@ -897,13 +923,13 @@ void AppManager::drawScreen(Font appFont, RenderTexture2D target) {
         RaylibUI::drawLoginScreen(appFont, inputUser, inputPass, activeInput, loginMessage, dsTaiKhoan, loginScroll);
     } else if (appState == 1) {
         string clockStr = TextFormat("%02d:%02d - %02d/%02d/%d", vHour, vMinute, vDay, vMonth, vYear);
-        RaylibUI::drawWorkspace(appFont, clockStr, currentTab, grid, dsTaiKhoan, dsMon, ordersQueue, cartList, dsDatLich,
+        RaylibUI::drawWorkspace(appFont, clockStr, currentTab, dsMay, dsTaiKhoan, dsMon, ordersQueue, cartList, dsDatLich,
             currentUser, popupState, activePopInp, 
             (popupState == 12 || popupState == 22 || popupState == 23) ? selectedBillTime : popInp1, 
             (popupState == 11 || popupState == 12 || popupState == 23) ? selectedAccountUsername : popInp2, 
             popInp3, popInp4, popInp5, popInp6, popInp7, popMsg, assignScroll, selectedMachine, isHappyHourActive, adminCtrl,
             vDay, vMonth, vYear, vHour, isVoucherApplied, doanhThuMode, selectedDoanhThuMoc, doanhThuScroll, breakdownScroll, 
-            dsMocDoanhThu, dtTongHop);
+            dsMocDoanhThu, dtTongHop, machinePage);
     }
     EndTextureMode();
 
