@@ -38,11 +38,11 @@ void FileManager::loadMenu(const string& filename, DoublyLinkedList<MonAn*>& dsM
     ifstream file(filename);
     if (!file.is_open()) return;
 
-    int id;
+    int id, status;
     string ten;
     double gia;
-    while (file >> id >> ten >> gia) {
-        dsMonAn.addTail(new MonAn(id, ten, gia));
+    while (file >> id >> ten >> gia >> status) {
+        dsMonAn.addTail(new MonAn(id, ten, gia, status));
     }
     file.close();
 }
@@ -50,9 +50,10 @@ void FileManager::loadMenu(const string& filename, DoublyLinkedList<MonAn*>& dsM
 void FileManager::saveMenu(const string& filename, DoublyLinkedList<MonAn*>& dsMonAn) {
     ofstream file(filename);
     for (Node<MonAn*>* p = dsMonAn.getHead(); p != nullptr; p = p->next) {
-        file << p->data->getId() << " " 
-             << p->data->getTenMon() << " " 
-             << p->data->getDonGia() << "\n";
+        file << p->data->getId() << " "
+             << p->data->getTenMon() << " "
+             << (long long)p->data->getDonGia() << " "
+             << p->data->getStatus() << "\n";
     }
     file.close();
 }
@@ -61,10 +62,10 @@ void FileManager::loadGrid(const string& filename, DoublyLinkedList<MayTram*>& d
     ifstream file(filename);
     if (!file.is_open()) return;
 
-    int id, loaiMay, trangThai, userId;
-    while (file >> id >> loaiMay >> trangThai >> userId) {
-        MayTram* m = new MayTram(id, loaiMay, trangThai);
-        if (userId != 0) {
+    int id, loaiMay, trangThai, userId, status;
+    while (file >> id >> loaiMay >> trangThai >> userId >> status) {
+        MayTram* m = new MayTram(id, loaiMay, trangThai, status);
+        if (userId != 0 && status == 1) {
             for (Node<User*>* p = dsTaiKhoan.getHead(); p != nullptr; p = p->next) {
                 if (p->data->getId() == userId) {
                     Client* c = dynamic_cast<Client*>(p->data);
@@ -90,8 +91,10 @@ void FileManager::saveGrid(const string& filename, DoublyLinkedList<MayTram*>& d
              << m->getTrangThai() << " ";
 
         Client* c = m->getCurrentClient();
-        if (c != nullptr) file << c->getId() << "\n";
-        else file << "0\n";
+        if (c != nullptr) file << c->getId() << " ";
+        else file << "0 ";
+
+        file << m->getStatus() << "\n";
     }
     file.close();
 }
@@ -100,8 +103,9 @@ void FileManager::loadOrders(const string& filename, Queue<Order*>& ordersQueue)
     ifstream file(filename);
     if (!file.is_open()) return;
     int id, mId, uId, idMon, sl, status, paid;
-    string tg;
-    while (file >> id >> mId >> uId >> idMon >> sl >> status >> paid) {
+    string tenMon, tg;
+    double donGia;
+    while (file >> id >> mId >> uId >> idMon >> tenMon >> donGia >> sl >> status >> paid) {
         getline(file >> ws, tg);
         while (!tg.empty() && (tg.back() == '\r' || tg.back() == '\n' || tg.back() == ' ')) {
             tg.pop_back();
@@ -112,7 +116,7 @@ void FileManager::loadOrders(const string& filename, Queue<Order*>& ordersQueue)
             vc = 1;
             tg = tg.substr(0, tg.length() - tag.length());
         }
-        ordersQueue.enqueue(new Order(id, mId, uId, idMon, sl, status, paid, tg, vc));
+        ordersQueue.enqueue(new Order(id, mId, uId, idMon, tenMon, donGia, sl, status, paid, tg, vc));
     }
     file.close();
 }
@@ -121,10 +125,12 @@ void FileManager::saveOrders(const string& filename, Queue<Order*>& ordersQueue)
     ofstream file(filename);
     for (Node<Order*>* p = ordersQueue.getFront(); p != nullptr; p = p->next) {
         Order* o = p->data;
+        string ten = o->getTenMon().empty() ? "Unknown" : o->getTenMon();
         string tg = o->getThoiGian().empty() ? "Unknown" : o->getThoiGian();
         if (o->getVoucherUsed() == 1) tg += " #V10";
         file << o->getId() << " " << o->getMachineId() << " " << o->getUserId() << " "
-             << o->getIdMon() << " " << o->getSoLuong() << " " << o->getStatus() << " " 
+             << o->getIdMon() << " " << ten << " " << (long long)o->getDonGia() << " "
+             << o->getSoLuong() << " " << o->getStatus() << " "
              << o->getPaid() << " " << tg << "\n";
     }
     file.close();

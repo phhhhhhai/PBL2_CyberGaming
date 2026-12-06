@@ -53,7 +53,14 @@ private:
     User* findUserByPhone(const string& phone);
     Client* findClientByPhone(const string& phone);
 public:
-    MayTram* findMachineById(int id);
+    MayTram* findMachineById(int id, bool includeDeleted = false);
+
+    int addMayTram(int loaiMay);
+    int deleteMayTram(int idMay);
+
+    int restoreMayTram(int idMay);
+    Vector<MayTram*> layDanhSachMayHoatDong();
+    Vector<MayTram*> layDanhSachMayDaXoa();
 
     AdminController(DoublyLinkedList<User*>& users, DoublyLinkedList<DatLich*>& bookings,
                     DoublyLinkedList<MonAn*>& foods, DoublyLinkedList<MayTram*>& machines);
@@ -64,6 +71,7 @@ public:
     string getUsernameById(int userId);
     int getUserIdByUsername(const string& username);
     Vector<User*> layDanhSachKhachRanh();
+    Vector<User*> layDanhSachTaiKhoanHoatDong();
     Vector<string> layCacMocThoiGianBill(int userId, Queue<Order*>& ordersQueue);
 
     bool isValidPhoneNumber(string phone);
@@ -76,7 +84,7 @@ public:
     int restoreTaiKhoan(string username, string oldPass);
     bool deleteBooking(int bookingId);
 
-    int assignSeat(string username, int idMay);
+    int assignSeat(string username, int idMay, int currentHour);
     bool isMachineInBooking(int idMay);
     int changeMachine(int srcId, int destId);
     
@@ -84,6 +92,9 @@ public:
     int addMonAn(string tenMon, double donGia);
     bool updateMonAn(int idSua, string tenMonMoi, double donGiaMoi);
     bool deleteMonAn(int idXoa);
+    bool restoreMonAn(int idKhoiPhuc);
+    Vector<MonAn*> layDanhSachMonHoatDong();
+    Vector<MonAn*> layDanhSachMonDaXoa();
 
     int validateAndSaveBooking(string phone, string idMayStr, string date, string hStr, string mStr, string durationStr, string pass, 
         int currentTotalDays, int selectedBookingId, string thoiGianLog = "");
