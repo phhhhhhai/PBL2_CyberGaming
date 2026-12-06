@@ -92,6 +92,9 @@ public:
     int addMonAn(string tenMon, double donGia);
     bool updateMonAn(int idSua, string tenMonMoi, double donGiaMoi);
     bool deleteMonAn(int idXoa);
+    bool restoreMonAn(int idKhoiPhuc);
+    Vector<MonAn*> layDanhSachMonHoatDong();
+    Vector<MonAn*> layDanhSachMonDaXoa();
 
     int validateAndSaveBooking(string phone, string idMayStr, string date, string hStr, string mStr, string durationStr, string pass, 
         int currentTotalDays, int selectedBookingId, string thoiGianLog = "");

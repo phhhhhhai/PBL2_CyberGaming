@@ -221,21 +221,23 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
             DrawTextEx(font, "Tên món ăn / Nước uống", {tableX + 150, contentY + 95}, 22, 1, WHITE);
             DrawTextEx(font, "Đơn giá (VNĐ)", {tableX + 850, contentY + 95}, 22, 1, WHITE);
 
+            DrawRectangle(tableX + 1230, contentY + 20, 150, 40, SKYBLUE);
+            DrawTextEx(font, "KHÔI PHỤC", {tableX + 1250, contentY + 30}, 20, 1, BLACK);
             DrawRectangle(tableX + 1400, contentY + 20, 150, 40, GREEN);
             DrawTextEx(font, "+ THÊM MÓN", {tableX + 1415, contentY + 30}, 20, 1, BLACK);
 
+            Vector<MonAn*> dsMonActive = adminCtrl->layDanhSachMonHoatDong();
             float startY = contentY + 150;
-            int i = 0;
-            for (Node<MonAn*>* p = dsMon.getHead(); p != nullptr; p = p->next) {
+            for (int i = 0; i < dsMonActive.size(); i++) {
+                MonAn* m = dsMonActive[i];
                 if (i % 2 == 0) DrawRectangle(tableX, startY - 10, 1600, 45, LIGHTGRAY);
-                DrawTextEx(font, TextFormat("%d", p->data->getId()), {tableX + 20, startY}, 22, 1, BLACK);
-                DrawTextEx(font, p->data->getTenMon().c_str(), {tableX + 150, startY}, 22, 1, BLACK);
-                DrawTextEx(font, TextFormat("%.0f", p->data->getDonGia()), {tableX + 850, startY}, 22, 1, BLUE);
-                
+                DrawTextEx(font, TextFormat("%d", m->getId()), {tableX + 20, startY}, 22, 1, BLACK);
+                DrawTextEx(font, m->getTenMon().c_str(), {tableX + 150, startY}, 22, 1, BLACK);
+                DrawTextEx(font, TextFormat("%.0f", m->getDonGia()), {tableX + 850, startY}, 22, 1, BLUE);
+
                 DrawRectangle(tableX + 1380, startY - 5, 80, 30, ORANGE); DrawTextEx(font, "Sửa", {tableX + 1405, startY}, 20, 1, WHITE);
                 DrawRectangle(tableX + 1480, startY - 5, 80, 30, RED);    DrawTextEx(font, "Xóa", {tableX + 1500, startY}, 20, 1, WHITE);
                 startY += 45;
-                i++;
             }
         }
         else if (currentTab == 3) {
@@ -654,15 +656,11 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
             float cY = 340; int i = 0; double thanhTienGoc = 0; bool allDelivered = true; int billCoVoucher = 0;
 
             for (Node<Order*>* o = ordersQueue.getFront(); o != nullptr; o = o->next) {
-                if (o->data->getUserId() == targetUserId && o->data->getThoiGian() == p1) { 
-                    string tenMon = "Unknown"; double gia = 0;
-                    for (Node<MonAn*>* m = dsMon.getHead(); m != nullptr; m = m->next) {
-                        if (m->data->getId() == o->data->getIdMon()) {
-                            tenMon = m->data->getTenMon() + TextFormat("_(x%d)", o->data->getSoLuong());
-                            gia = m->data->getDonGia() * o->data->getSoLuong();
-                            break;
-                        }
-                    }
+                if (o->data->getUserId() == targetUserId && o->data->getThoiGian() == p1) {
+                    string tenGoc = o->data->getTenMon().empty() ? "Unknown" : o->data->getTenMon();
+                    string tenMon = tenGoc + TextFormat("_(x%d)", o->data->getSoLuong());
+                    double gia = o->data->getDonGia() * o->data->getSoLuong();
+
                     thanhTienGoc += gia;
                     if (o->data->getVoucherUsed() == 1) billCoVoucher = 1;
                     if (o->data->getStatus() == 0) allDelivered = false;
@@ -674,13 +672,14 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
                     if (isAdmin && popupState == 12) {
                         Rectangle btnEdit = {1160, cY - 5, 60, 30};
                         Rectangle btnDel = {1230, cY - 5, 60, 30};
-                        DrawRectangleRec(btnEdit, GOLD); 
+                        DrawRectangleRec(btnEdit, GOLD);
                         DrawTextEx(font, "Sửa", {btnEdit.x + 10, cY}, 18, 1, BLACK);
-                        DrawRectangleRec(btnDel, RED); 
+                        DrawRectangleRec(btnDel, RED);
                         DrawTextEx(font, "Xóa", {btnDel.x + 10, cY}, 18, 1, WHITE);
                     }
 
-                    cY += 45; i++;
+                    cY += 45;
+                    i++;
                 }
             }
 
@@ -723,15 +722,16 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
             DrawLineEx({940, 250}, {940, 820}, 2, LIGHTGRAY);
             DrawTextEx(font, "DANH SÁCH MÓN ĂN", {350, 255}, 24, 1, DARKGREEN);
             
+            Vector<MonAn*> dsMonActive = adminCtrl->layDanhSachMonHoatDong();
             float leftY = 300;
-            int i = 0;
-            for (Node<MonAn*>* p = dsMon.getHead(); p != nullptr; p = p->next) {
+            for (int i = 0; i < dsMonActive.size(); i++) {
+                MonAn* m = dsMonActive[i];
                 DrawRectangle(340, leftY - 5, 570, 45, (i % 2 == 0) ? LIGHTGRAY : RAYWHITE);
-                DrawTextEx(font, p->data->getTenMon().c_str(), {350, leftY + 5}, 20, 1, BLACK);
-                DrawTextEx(font, TextFormat("%.0f đ", p->data->getDonGia()), {680, leftY + 5}, 20, 1, BLUE);
+                DrawTextEx(font, m->getTenMon().c_str(), {350, leftY + 5}, 20, 1, BLACK);
+                DrawTextEx(font, TextFormat("%.0f đ", m->getDonGia()), {680, leftY + 5}, 20, 1, BLUE);
                 Rectangle btnThem = {810, leftY, 90, 32};
                 DrawRectangleRec(btnThem, GREEN); DrawTextEx(font, "+ THÊM", {btnThem.x + 10, btnThem.y + 6}, 18, 1, WHITE);
-                leftY += 50; i++;
+                leftY += 50;
             }
 
             DrawTextEx(font, "GIỎ HÀNG CỦA BẠN", {970, 255}, 24, 1, DARKBLUE);
@@ -1031,6 +1031,27 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
                     listY += 42;
                 }
                 if (countDeleted == 0) DrawTextEx(font, "Không có máy nào đã xóa!", {750, 450}, 22, 1, GRAY);
+                DrawRectangle(1130, 392, 40, 38, GRAY); DrawTextEx(font, "/\\", {1140, 401}, 20, 1, WHITE);
+                DrawRectangle(1130, 560, 40, 38, GRAY); DrawTextEx(font, "\\/", {1140, 569}, 20, 1, WHITE);
+            }
+            else if (popupState == 24) {
+                DrawTextEx(font, "KHÔI PHỤC MÓN ĂN", {815, 330}, 28, 1, DARKBLUE);
+                DrawTextEx(font, "Chọn món ăn muốn khôi phục:", {750, 370}, 22, 1, DARKGRAY);
+
+                Vector<MonAn*> dsXoa = adminCtrl->layDanhSachMonDaXoa();
+                int countDeleted = dsXoa.size();
+                float listY = 392;
+                for (int i = assignScroll; i < countDeleted && i < assignScroll + 5; i++) {
+                    MonAn* m = dsXoa[i];
+                    Rectangle itemRec = {750, listY, 370, 38};
+                    bool isSelected = (selectedMachine == m->getId());
+                    DrawRectangleRec(itemRec, isSelected ? SKYBLUE : LIGHTGRAY);
+                    DrawRectangleLinesEx(itemRec, 1, DARKGRAY);
+
+                    DrawTextEx(font, TextFormat("%d. %s - %.0f đ", m->getId(), m->getTenMon().c_str(), m->getDonGia()), {760, listY + 9}, 20, 1, BLACK);
+                    listY += 42;
+                }
+                if (countDeleted == 0) DrawTextEx(font, "Không có món nào đã xóa!", {750, 450}, 22, 1, GRAY);
                 DrawRectangle(1130, 392, 40, 38, GRAY); DrawTextEx(font, "/\\", {1140, 401}, 20, 1, WHITE);
                 DrawRectangle(1130, 560, 40, 38, GRAY); DrawTextEx(font, "\\/", {1140, 569}, 20, 1, WHITE);
             }

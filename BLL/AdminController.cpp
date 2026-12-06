@@ -160,9 +160,11 @@ int AdminController::validateAndAddMonAn(string tenMon, string giaStr) {
 
 int AdminController::addMonAn(string tenMon, double donGia) {
     if (donGia <= 0) return 0;
-    int newId = 1;
-    if (dsMon.getSize() > 0) newId = dsMon.getTail()->data->getId() + 1;
-    dsMon.addTail(new MonAn(newId, tenMon, donGia));
+    int maxId = 0;
+    for (Node<MonAn*>* p = dsMon.getHead(); p != nullptr; p = p->next) {
+        if (p->data->getId() > maxId) maxId = p->data->getId();
+    }
+    dsMon.addTail(new MonAn(maxId + 1, tenMon, donGia, 1));
     return 1;
 }
 
@@ -180,13 +182,38 @@ bool AdminController::updateMonAn(int idSua, string tenMonMoi, double donGiaMoi)
 
 bool AdminController::deleteMonAn(int idXoa) {
     for (Node<MonAn*>* p = dsMon.getHead(); p != nullptr; p = p->next) {
-        if (p->data->getId() == idXoa) {
-            delete p->data;
-            dsMon.remove(p);
+        if (p->data->getId() == idXoa && p->data->getStatus() == 1) {
+            p->data->setStatus(0);
             return true;
         }
     }
     return false;
+}
+
+bool AdminController::restoreMonAn(int idKhoiPhuc) {
+    for (Node<MonAn*>* p = dsMon.getHead(); p != nullptr; p = p->next) {
+        if (p->data->getId() == idKhoiPhuc && p->data->getStatus() == 0) {
+            p->data->setStatus(1);
+            return true;
+        }
+    }
+    return false;
+}
+
+Vector<MonAn*> AdminController::layDanhSachMonHoatDong() {
+    Vector<MonAn*> res;
+    for (Node<MonAn*>* p = dsMon.getHead(); p != nullptr; p = p->next) {
+        if (p->data->getStatus() == 1) res.push_back(p->data);
+    }
+    return res;
+}
+
+Vector<MonAn*> AdminController::layDanhSachMonDaXoa() {
+    Vector<MonAn*> res;
+    for (Node<MonAn*>* p = dsMon.getHead(); p != nullptr; p = p->next) {
+        if (p->data->getStatus() == 0) res.push_back(p->data);
+    }
+    return res;
 }
 
 bool AdminController::deleteTaiKhoan(string username, Queue<Order*>& ordersQueue) {
@@ -553,24 +580,17 @@ void AdminController::thanhToanBill(Queue<Order*>& q, DoublyLinkedList<MonAn*>& 
             if (p->data->getPaid() == 0) allPaid = false;
         }
     }
-    
-    int newState = allPaid ? 0 : 1; 
+
+    int newState = allPaid ? 0 : 1;
 
     if (newState == 1) {
         for (Node<Order*>* p = q.getFront(); p != nullptr; p = p->next) {
             if (p->data->getUserId() == userId && p->data->getThoiGian() == thoiGianBill && p->data->getPaid() == 0) {
-                p->data->setPaid(1); 
-                
-                string tenMon = "Unknown";
-                double thanhTienGoc = 0;
-                
-                for (Node<MonAn*>* m = dsMon.getHead(); m != nullptr; m = m->next) {
-                    if (m->data->getId() == p->data->getIdMon()) {
-                        tenMon = m->data->getTenMon();
-                        thanhTienGoc = m->data->getDonGia() * p->data->getSoLuong();
-                        break;
-                    }
-                }
+                p->data->setPaid(1);
+
+                string tenMon = p->data->getTenMon().empty() ? "Unknown" : p->data->getTenMon();
+                double thanhTienGoc = p->data->getDonGia() * p->data->getSoLuong();
+
                 GiaHoaDon* boTinh = (p->data->getVoucherUsed() == 1)
                     ? static_cast<GiaHoaDon*>(new GiaHoaDonVoucher10())
                     : static_cast<GiaHoaDon*>(new GiaHoaDonGoc());
@@ -580,7 +600,7 @@ void AdminController::thanhToanBill(Queue<Order*>& q, DoublyLinkedList<MonAn*>& 
                 FileManager::logDoanhThu(thoiGianLog, "FNB", userId, tenMon, p->data->getSoLuong(), thucTra);
             }
         }
-    } 
+    }
     else {
         for (Node<Order*>* p = q.getFront(); p != nullptr; p = p->next) {
             if (p->data->getUserId() == userId && p->data->getThoiGian() == thoiGianBill) {
@@ -656,26 +676,20 @@ Vector<HoaDonDTO> AdminController::getDanhSachHoaDon(Queue<Order*>& ordersQueue)
     Vector<HoaDonDTO> bills;
     for (Node<Order*>* p = ordersQueue.getFront(); p != nullptr; p = p->next) {
         Order* o = p->data;
+        double tienMon = o->getDonGia() * o->getSoLuong();
         bool found = false;
         for (int k = 0; k < bills.size(); k++) {
             if (bills[k].userId == o->getUserId() && bills[k].thoiGian == o->getThoiGian()) {
-                double gia = 0;
-                for (Node<MonAn*>* m = dsMon.getHead(); m != nullptr; m = m->next) {
-                    if (m->data->getId() == o->getIdMon()) { gia = m->data->getDonGia(); break; }
-                }
-                bills[k].thanhTien += gia * o->getSoLuong();
+                bills[k].thanhTien += tienMon;
                 if (o->getVoucherUsed() == 1) bills[k].coVoucher = 1;
-                if (o->getStatus() == 0) bills[k].trangThai = 0; 
-                if (o->getPaid() == 0) bills[k].thanhToan = 0;   
-                found = true; break;
+                if (o->getStatus() == 0) bills[k].trangThai = 0;
+                if (o->getPaid() == 0) bills[k].thanhToan = 0;
+                found = true;
+                break;
             }
         }
         if (!found) {
-            double giaBanDau = 0;
-            for (Node<MonAn*>* m = dsMon.getHead(); m != nullptr; m = m->next) {
-                if (m->data->getId() == o->getIdMon()) { giaBanDau = m->data->getDonGia() * o->getSoLuong(); break; }
-            }
-            HoaDonDTO b(o->getUserId(), o->getThoiGian(), o->getMachineId(), giaBanDau, 0, giaBanDau, o->getStatus(), o->getPaid(), o->getVoucherUsed());
+            HoaDonDTO b(o->getUserId(), o->getThoiGian(), o->getMachineId(), tienMon, 0, tienMon, o->getStatus(), o->getPaid(), o->getVoucherUsed());
             bills.push_back(b);
         }
     }

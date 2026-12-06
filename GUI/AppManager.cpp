@@ -355,18 +355,27 @@ void AppManager::processWorkspace(Vector2 mousePoint, bool isAdmin) {
                             startY += 45;
                         }
                     }
-                    else if (currentTab == 2) { 
+                    else if (currentTab == 2) {
+                        if (CheckCollisionPointRec(mousePoint, {1390, 120, 150, 40})) {
+                            popupState = 24; selectedFoodId = -1; assignScroll = 0; popMsg = "";
+                            return;
+                        }
                         if (CheckCollisionPointRec(mousePoint, {1560, 120, 150, 40})) {
                             popupState = 7; popInp1 = ""; popInp2 = ""; popMsg = ""; activePopInp = 1;
+                            return;
                         }
+                        Vector<MonAn*> dsMonActive = adminCtrl->layDanhSachMonHoatDong();
                         float startY = 250;
-                        for (Node<MonAn*>* p = dsMon.getHead(); p != nullptr; p = p->next) {
+                        for (int i = 0; i < dsMonActive.size(); i++) {
+                            MonAn* m = dsMonActive[i];
                             if (CheckCollisionPointRec(mousePoint, {1540, startY - 5, 80, 30})) {
-                                selectedFoodId = p->data->getId();
-                                popupState = 8; popInp1 = p->data->getTenMon(); popInp2 = std::to_string((long long)p->data->getDonGia()); popMsg = ""; activePopInp = 1;
+                                selectedFoodId = m->getId();
+                                popupState = 8; popInp1 = m->getTenMon(); popInp2 = std::to_string((long long)m->getDonGia()); popMsg = ""; activePopInp = 1;
+                                break;
                             } else if (CheckCollisionPointRec(mousePoint, {1640, startY - 5, 80, 30})) {
-                                selectedFoodId = p->data->getId();
+                                selectedFoodId = m->getId();
                                 popupState = 9; popMsg = "";
+                                break;
                             }
                             startY += 45;
                         }
@@ -483,20 +492,22 @@ void AppManager::processWorkspace(Vector2 mousePoint, bool isAdmin) {
 void AppManager::processPopup(Vector2 mousePoint) {
     if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
         if (popupState == 20) {
+            Vector<MonAn*> dsMonActive = adminCtrl->layDanhSachMonHoatDong();
             float leftY = 300;
-            for (Node<MonAn*>* p = dsMon.getHead(); p != nullptr; p = p->next) {
+            for (int i = 0; i < dsMonActive.size(); i++) {
+                MonAn* m = dsMonActive[i];
                 Rectangle btnThem = {810, leftY, 90, 32};
                 if (CheckCollisionPointRec(mousePoint, btnThem)) {
                     bool found = false;
                     for (Node<CartItem*>* c = cartList.getHead(); c != nullptr; c = c->next) {
-                        if (c->data->getFoodId() == p->data->getId()) {
+                        if (c->data->getFoodId() == m->getId()) {
                             c->data->addSoLuong(1);
                             found = true;
                             break;
                         }
                     }
                     if (!found) {
-                        cartList.addTail(new CartItem(p->data->getId(), p->data->getTenMon(), p->data->getDonGia(), 1));
+                        cartList.addTail(new CartItem(m->getId(), m->getTenMon(), m->getDonGia(), 1));
                     }
                     popMsg = "";
                 }
@@ -673,6 +684,24 @@ void AppManager::processPopup(Vector2 mousePoint) {
             if (assignScroll > countDeleted - 5 && countDeleted > 5) assignScroll = countDeleted - 5;
             if (countDeleted <= 5) assignScroll = 0;
         }
+        else if (popupState == 24) {
+            if (CheckCollisionPointRec(mousePoint, {1130, 392, 40, 38})) assignScroll--;
+            if (CheckCollisionPointRec(mousePoint, {1130, 560, 40, 38})) assignScroll++;
+            if (assignScroll < 0) assignScroll = 0;
+
+            Vector<MonAn*> dsXoa = adminCtrl->layDanhSachMonDaXoa();
+            int countDeleted = dsXoa.size();
+            float listY = 392;
+            for (int i = assignScroll; i < countDeleted && i < assignScroll + 5; i++) {
+                if (CheckCollisionPointRec(mousePoint, {750, listY, 370, 38})) {
+                    selectedFoodId = dsXoa[i]->getId();
+                    popMsg = "";
+                }
+                listY += 42;
+            }
+            if (assignScroll > countDeleted - 5 && countDeleted > 5) assignScroll = countDeleted - 5;
+            if (countDeleted <= 5) assignScroll = 0;
+        }
 
         Rectangle btnHuyChung = {800, 650, 150, 50};
         Rectangle btnXacNhanChung = {970, 650, 150, 50};
@@ -715,14 +744,15 @@ void AppManager::processPopup(Vector2 mousePoint) {
                 float cY = 340;
                 for (Node<Order*>* o = ordersQueue.getFront(); o != nullptr; o = o->next) {
                     if (o->data->getUserId() == tId && o->data->getThoiGian() == selectedBillTime) {
-                        Rectangle btnEdit = {1180, cY - 5, 60, 30};
-                        Rectangle btnDel = {1250, cY - 5, 60, 30};
+                        Rectangle btnEdit = {1160, cY - 5, 60, 30};
+                        Rectangle btnDel = {1230, cY - 5, 60, 30};
 
                         if (CheckCollisionPointRec(mousePoint, btnEdit)) {
                             selectedOrderId = o->data->getId();
                             popupState = 13;
                             popInp1 = std::to_string(o->data->getSoLuong());
-                            popMsg = ""; activePopInp = 1;
+                            popMsg = "";
+                            activePopInp = 1;
                             break;
                         }
                         if (CheckCollisionPointRec(mousePoint, btnDel)) {
@@ -887,25 +917,32 @@ void AppManager::processPopup(Vector2 mousePoint) {
                     popMsg = "Không thể xóa tài khoản quản trị (ADMIN)!";
                 }
             }
-            else if (popupState == 7) { 
+            else if (popupState == 7) {
                 int res = adminCtrl->validateAndAddMonAn(popInp1, popInp2);
-                if (res == 1) popupState = 0;
+                if (res == 1) {
+                    FileManager::saveMenu("Data/Menu.txt", dsMon);
+                    popupState = 0;
+                }
                 else if (res == -1) popMsg = "Vui long nhap du thong tin!";
                 else if (res == -2) popMsg = "Don gia phai co duoi 000!";
                 else if (res == -3) popMsg = "Gia tien phai lon hon 0!";
                 else if (res == 0) popMsg = "Don gia phai la so!";
             }
-            else if (popupState == 8) { 
+            else if (popupState == 8) {
                 if (popInp1.empty() || popInp2.empty()) popMsg = "Vui long nhap du thong tin!";
                 else if (popInp2.length() < 4 || popInp2.substr(popInp2.length() - 3) != "000") popMsg = "Don gia phai co duoi 000!";
                 else {
                     double gia = 0; try { gia = std::stod(popInp2); } catch(...) { gia = 0; }
                     bool ok = adminCtrl->updateMonAn(selectedFoodId, popInp1, gia);
-                    if (ok) { popupState = 0; selectedFoodId = -1; } else popMsg = "Gia tien khong hop le!";
+                    if (ok) {
+                        FileManager::saveMenu("Data/Menu.txt", dsMon);
+                        popupState = 0; selectedFoodId = -1;
+                    } else popMsg = "Gia tien khong hop le!";
                 }
             }
-            else if (popupState == 9) { 
+            else if (popupState == 9) {
                 adminCtrl->deleteMonAn(selectedFoodId);
+                FileManager::saveMenu("Data/Menu.txt", dsMon);
                 popupState = 0; selectedFoodId = -1;
             }
             else if (popupState == 3) { 
@@ -983,12 +1020,28 @@ void AppManager::processPopup(Vector2 mousePoint) {
                     }
                 }
             }
+            else if (popupState == 24) {
+                if (selectedFoodId == -1) {
+                    popMsg = "Vui lòng chọn món muốn khôi phục!";
+                } else {
+                    bool ok = adminCtrl->restoreMonAn(selectedFoodId);
+                    if (ok) {
+                        FileManager::saveMenu("Data/Menu.txt", dsMon);
+                        popupState = 0;
+                        selectedFoodId = -1;
+                        assignScroll = 0;
+                        popMsg = "";
+                    } else {
+                        popMsg = "Không thể khôi phục món này!";
+                    }
+                }
+            }
         }
     }
 }
 
 void AppManager::processKeyboard() {
-    if (popupState > 0 && popupState != 20 && popupState != 10 && popupState != 15 && popupState != 11 && popupState != 12 && popupState != 21 && popupState != 22 && popupState != 17 && popupState != 18 && popupState != 19) {
+    if (popupState > 0 && popupState != 20 && popupState != 10 && popupState != 15 && popupState != 11 && popupState != 12 && popupState != 21 && popupState != 22 && popupState != 17 && popupState != 18 && popupState != 19 && popupState != 24) {
         int key = GetCharPressed(); 
         while (key > 0) {
             if ((key >= 32 && key <= 125)) {
@@ -1045,7 +1098,7 @@ void AppManager::drawScreen(Font appFont, RenderTexture2D target) {
             currentUser, popupState, activePopInp, 
             (popupState == 12 || popupState == 22 || popupState == 23) ? selectedBillTime : popInp1, 
             (popupState == 11 || popupState == 12 || popupState == 23) ? selectedAccountUsername : popInp2, 
-            popInp3, popInp4, popInp5, popInp6, popInp7, popMsg, assignScroll, selectedMachine, isHappyHourActive, adminCtrl,
+            popInp3, popInp4, popInp5, popInp6, popInp7, popMsg, assignScroll, (popupState == 24) ? selectedFoodId : selectedMachine, isHappyHourActive, adminCtrl,
             vDay, vMonth, vYear, vHour, isVoucherApplied, doanhThuMode, selectedDoanhThuMoc, doanhThuScroll, breakdownScroll, 
             dsMocDoanhThu, dtTongHop, machinePage, accountScroll);
     }
