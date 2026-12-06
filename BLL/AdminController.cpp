@@ -59,7 +59,8 @@ bool AdminController::isDuplicateUser(string phone) {
 }
 
 int AdminController::addTaiKhoan(string phone, string pass, double initialBalance, string thoiGianLog) {
-    if (!isValidPhoneNumber(phone)) return -1; 
+    if (!isValidPhoneNumber(phone)) return -1;
+    if (pass.empty()) return -2; 
     if (initialBalance < 10000) return -3; 
     if (initialBalance > 10000000) return -4; 
     if (isDuplicateUser(phone)) return 0; 
@@ -103,17 +104,18 @@ bool AdminController::updatePassword(string username, string newPass) {
     return false;
 }
 
-int AdminController::assignSeat(string username, int idMay) {
+int AdminController::assignSeat(string username, int idMay, int currentHour) {
+    if (currentHour < 8 || currentHour >= 22) return -6;
     Client* targetClient = findClientByPhone(username);
     if (!targetClient) return -4;
     if (targetClient->getStatus() == 0) return -5;
     MayTram* m = findMachineById(idMay);
-    if (!m) return -1; 
-    if (m->getTrangThai() != 0) return -2; 
+    if (!m) return -1;
+    if (m->getTrangThai() != 0) return -2;
     double gia1Gio = (m->getLoaiMay() == 0) ? 10000 : ((m->getLoaiMay() == 1) ? 14000 : 20000);
-    if (targetClient->getSoDu() < gia1Gio) return -3; 
+    if (targetClient->getSoDu() < gia1Gio) return -3;
     m->assignClient(targetClient);
-    return 1; 
+    return 1;
 }
 
 bool AdminController::isMachineInBooking(int idMay) {
@@ -288,6 +290,7 @@ int AdminController::validateAndSaveBooking(string phone, string idMayStr, strin
         }
 
         User* targetUser = findUserByPhone(phone);
+        if (targetUser != nullptr && targetUser->getRoleId() == 1) return 0;
         if (targetUser != nullptr && targetUser->getStatus() == 0) return -16;
         if (targetUser != nullptr && targetUser->getPassword() != pass) return -8; 
 
@@ -330,7 +333,7 @@ int AdminController::validateAndSaveBooking(string phone, string idMayStr, strin
         else if (m == 2) maxDays = ((y % 4 == 0 && y % 100 != 0) || (y % 400 == 0)) ? 29 : 28;
         if (d < 1 || d > maxDays) return -5;
 
-        if (gio < 7 || gio >= 22) return -9; 
+        if (gio < 8 || gio >= 22) return -9; 
         if (gio * 60 + phut + thoiLuong > 22 * 60) return -13;
         MayTram* targetM = findMachineById(idMay, true);
         if (targetM == nullptr || targetM->getLoaiMay() != 2) return -4;
@@ -516,7 +519,7 @@ Vector<string> AdminController::addVirtualMinutes(int mins, int& vDay, int& vMon
         }
     }
     
-    if (vHour < 7 || vHour >= 22 || mins >= 1440) {
+    if (vHour < 8 || vHour >= 22 || mins >= 1440) {
         for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
             MayTram* m = p->data;
             if (m->getTrangThai() != 0) { 
@@ -535,7 +538,8 @@ Vector<string> AdminController::addVirtualMinutes(int mins, int& vDay, int& vMon
             kickedUsers.push_back(bookingKicked[i]);
         }
     }
-    if (mins > 0 || (vHour < 7 || vHour >= 22)) {
+    if (mins > 0 || (vHour < 8 || vHour >= 22)) {
+        FileManager::saveTaiKhoan("Data/TaiKhoan.txt", dsTaiKhoan);
         FileManager::saveGrid("Data/MayTram.txt", dsMay);
         FileManager::saveBookings("Data/Booking.txt", dsDatLich);
     }
@@ -1126,4 +1130,14 @@ Vector<MayTram*> AdminController::layDanhSachMayDaXoa() {
         if (p->data->getStatus() == 0) res.push_back(p->data);
     }
     return res;
+}
+
+Vector<User*> AdminController::layDanhSachTaiKhoanHoatDong() {
+    Vector<User*> kq;
+    for (Node<User*>* p = dsTaiKhoan.getHead(); p != nullptr; p = p->next) {
+        if (p->data->getStatus() == 1) {
+            kq.push_back(p->data);
+        }
+    }
+    return kq;
 }

@@ -101,7 +101,7 @@ void AppManager::processLogin(Vector2 mousePoint) {
                 loginMessage = ""; 
             } 
             else if (res == -2) loginMessage = "Sai mật khẩu!";
-            else if (res == -3) loginMessage = "Hết giờ hoạt động (22:00 - 07:00)!";
+            else if (res == -3) loginMessage = "Hết giờ hoạt động (22:00 - 08:00)!";
             else if (res == -4) loginMessage = "Tài khoản hết tiền! Vui lòng nạp thêm.";
             else if (res == -5) loginMessage = "Tài khoản chưa được xếp máy!";
             else if (res == -1) loginMessage = "Tài khoản không tồn tại!";
@@ -309,27 +309,48 @@ void AppManager::processWorkspace(Vector2 mousePoint, bool isAdmin) {
                         if (CheckCollisionPointRec(mousePoint, {1630, 780, 30, 30})) breakdownScroll++;
                         if (breakdownScroll < 0) breakdownScroll = 0;
                     }
-                    else if (currentTab == 1) { 
+                    else if (currentTab == 1) {
                         if (CheckCollisionPointRec(mousePoint, {1390, 120, 150, 40})) {
                             popupState = 16; popInp1 = ""; popInp2 = ""; popMsg = ""; activePopInp = 2; assignScroll = 0;
+                            return;
                         }
                         if (CheckCollisionPointRec(mousePoint, {1560, 120, 150, 40})) {
                             popupState = 2; popInp1 = ""; popInp2 = ""; popInp3 = ""; popMsg = ""; activePopInp = 1;
+                            return;
                         }
+
+                        Vector<User*> dsTKActive = adminCtrl->layDanhSachTaiKhoanHoatDong();
+                        int totalAcc = dsTKActive.size();
+                        int maxScroll = (totalAcc > RaylibUI::ACCOUNTS_PER_PAGE) ? (totalAcc - RaylibUI::ACCOUNTS_PER_PAGE) : 0;
+                        if (accountScroll > maxScroll) accountScroll = maxScroll;
+                        if (accountScroll < 0) accountScroll = 0;
+
+                        if (CheckCollisionPointRec(mousePoint, {1775, 240, 35, 35})) {
+                            if (accountScroll > 0) accountScroll--;
+                            return;
+                        }
+                        if (CheckCollisionPointRec(mousePoint, {1775, 880, 35, 35})) {
+                            if (accountScroll < maxScroll) accountScroll++;
+                            return;
+                        }
+
                         float startY = 250;
-                        for (Node<User*>* p = dsTaiKhoan.getHead(); p != nullptr; p = p->next) {
-                            if (p->data->getStatus() == 0) continue;
+                        for (int i = accountScroll; i < totalAcc && i < accountScroll + RaylibUI::ACCOUNTS_PER_PAGE; i++) {
+                            User* u = dsTKActive[i];
                             if (CheckCollisionPointRec(mousePoint, {1440, startY - 5, 80, 30})) {
-                                selectedAccountUsername = p->data->getUsername();
-                                popupState = 11; selectedBillTime = ""; 
-                            } 
+                                selectedAccountUsername = u->getUsername();
+                                popupState = 11; selectedBillTime = "";
+                                break;
+                            }
                             else if (CheckCollisionPointRec(mousePoint, {1540, startY - 5, 80, 30})) {
-                                selectedAccountUsername = p->data->getUsername();
-                                popupState = 5; popInp1 = p->data->getPassword(); popInp2 = "0"; popMsg = ""; activePopInp = 1;
-                            } 
+                                selectedAccountUsername = u->getUsername();
+                                popupState = 5; popInp1 = u->getPassword(); popInp2 = "0"; popMsg = ""; activePopInp = 1;
+                                break;
+                            }
                             else if (CheckCollisionPointRec(mousePoint, {1640, startY - 5, 80, 30})) {
-                                selectedAccountUsername = p->data->getUsername();
+                                selectedAccountUsername = u->getUsername();
                                 popupState = 6; popMsg = "";
+                                break;
                             }
                             startY += 45;
                         }
@@ -766,7 +787,7 @@ void AppManager::processPopup(Vector2 mousePoint) {
                 else if (res == -5) popMsg = "Ngay/thang khong ton tai!";
                 else if (res == -6) popMsg = "Chi duoc dat lich tu 1 -> 7 ngay sau ke tu hom nay!";
                 else if (res == -8) popMsg = "Tai khoan da ton tai. Sai mat khau!";
-                else if (res == -9) popMsg = "Chi duoc dat trong khung gio 07:00 - 22:00!";
+                else if (res == -9) popMsg = "Chi duoc dat trong khung gio 08:00 - 22:00!";
                 else if (res == -10) popMsg = "Dang choi: Chi duoc phep sua Thoi Luong!";
                 else if (res == -11) popMsg = "Don da ket thuc, khong the sua!";
                 else if (res == -12) popMsg = "Tien nap tu Booking vuot muc so du 10tr!";
@@ -802,22 +823,23 @@ void AppManager::processPopup(Vector2 mousePoint) {
             popupState = 0; selectedMachine = -1;
         }
         else if (CheckCollisionPointRec(mousePoint, btnXacNhanChung)) {
-            if (popupState == 1) { 
+            if (popupState == 1) {
                 if (popInp1.empty()) popMsg = "Vui long chon 1 khach hang!";
                 else {
-                    int res = adminCtrl->assignSeat(popInp1, selectedMachine);
-                    if (res == 1) { 
+                    int res = adminCtrl->assignSeat(popInp1, selectedMachine, vHour);
+                    if (res == 1) {
                         MayTram* m = adminCtrl->findMachineById(selectedMachine);
                         if (m != nullptr) m->setTrangThai(3);
                         FileManager::saveGrid("Data/MayTram.txt", dsMay);
-                        popupState = 0; selectedMachine = -1; 
+                        popupState = 0; selectedMachine = -1;
                     }
+                    else if (res == -6) popMsg = "Hết giờ hoạt động (22:00 - 08:00)!";
                     else if (res == -4) popMsg = "Khong tim thay SĐT trong he thong!";
                     else if (res == -3) popMsg = "Khach hang khong du so du!";
                     else popMsg = "Loi may khong trong!";
                 }
             } 
-            else if (popupState == 2) { 
+            else if (popupState == 2) {
                 double soDuGoc = 0; try { soDuGoc = std::stod(popInp3); } catch(...) { soDuGoc = 0; }
                 string thoiGianLog = TextFormat("%04d%02d%02d_%02d%02d", vYear, vMonth, vDay, vHour, vMinute);
                 int res = adminCtrl->addTaiKhoan(popInp1, popInp2, soDuGoc, thoiGianLog);
@@ -826,8 +848,10 @@ void AppManager::processPopup(Vector2 mousePoint) {
                     popupState = 0;
                 }
                 else if (res == 0) popMsg = "Tài khoản đã tồn tại (hoặc đã bị xóa)";
-                else if (res == -3) popMsg = "So du ban dau phai >= 10000 VND!"; 
-                else popMsg = "SĐT phai la so & bat dau bang 0!";
+                else if (res == -2) popMsg = "Mật khẩu không được để trống!";
+                else if (res == -3) popMsg = "So du ban dau phai >= 10000 VND!";
+                else if (res == -4) popMsg = "Số dư ban đầu tối đa 10.000.000 VNĐ!";
+                else popMsg = "SĐT không hợp lệ!";
             }
             else if (popupState == 5) {
                 double napThem = 0;
@@ -855,6 +879,9 @@ void AppManager::processPopup(Vector2 mousePoint) {
                     FileManager::saveGrid("Data/MayTram.txt", dsMay);
                     FileManager::saveTaiKhoan("Data/TaiKhoan.txt", dsTaiKhoan);
                     FileManager::saveOrders("Data/Orders.txt", ordersQueue); 
+                    int totalAcc = adminCtrl->layDanhSachTaiKhoanHoatDong().size();
+                    int maxScroll = (totalAcc > RaylibUI::ACCOUNTS_PER_PAGE) ? (totalAcc - RaylibUI::ACCOUNTS_PER_PAGE) : 0;
+                    if (accountScroll > maxScroll) accountScroll = maxScroll;
                     popupState = 0; selectedAccountUsername = "";
                 } else {
                     popMsg = "Không thể xóa tài khoản quản trị (ADMIN)!";
@@ -1020,7 +1047,7 @@ void AppManager::drawScreen(Font appFont, RenderTexture2D target) {
             (popupState == 11 || popupState == 12 || popupState == 23) ? selectedAccountUsername : popInp2, 
             popInp3, popInp4, popInp5, popInp6, popInp7, popMsg, assignScroll, selectedMachine, isHappyHourActive, adminCtrl,
             vDay, vMonth, vYear, vHour, isVoucherApplied, doanhThuMode, selectedDoanhThuMoc, doanhThuScroll, breakdownScroll, 
-            dsMocDoanhThu, dtTongHop, machinePage);
+            dsMocDoanhThu, dtTongHop, machinePage, accountScroll);
     }
     EndTextureMode();
 

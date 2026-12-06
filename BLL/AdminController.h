@@ -71,6 +71,7 @@ public:
     string getUsernameById(int userId);
     int getUserIdByUsername(const string& username);
     Vector<User*> layDanhSachKhachRanh();
+    Vector<User*> layDanhSachTaiKhoanHoatDong();
     Vector<string> layCacMocThoiGianBill(int userId, Queue<Order*>& ordersQueue);
 
     bool isValidPhoneNumber(string phone);
@@ -83,7 +84,7 @@ public:
     int restoreTaiKhoan(string username, string oldPass);
     bool deleteBooking(int bookingId);
 
-    int assignSeat(string username, int idMay);
+    int assignSeat(string username, int idMay, int currentHour);
     bool isMachineInBooking(int idMay);
     int changeMachine(int srcId, int destId);
     

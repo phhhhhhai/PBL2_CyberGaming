@@ -22,6 +22,7 @@ class RaylibUI {
 public:
     static const int GRID_COLS = 10;
     static const int MACHINES_PER_PAGE = 40;
+    static const int ACCOUNTS_PER_PAGE = 15;
 
     static bool isChangingMachine;
     static int sourceMachineId;
@@ -37,7 +38,7 @@ public:
         string p1, string p2, string p3, string p4, string p5, string p6, string p7, string pMsg,
         int assignScroll, int selectedMachine, bool isHappyHourActive, AdminController* adminCtrl,
         int vDay, int vMonth, int vYear, int vHour, bool isVoucherApplied, int doanhThuMode, string selectedDoanhThuMoc, int doanhThuScroll, int breakdownScroll,
-        Vector<PhieuDoanhThu>& dsMoc, DoanhThuTongHop& dt, int machinePage);
+        Vector<PhieuDoanhThu>& dsMoc, DoanhThuTongHop& dt, int machinePage, int accountScroll);
     static void drawGrid2D(Font font, Vector<MayTram*>& dsMayHoatDong, int offsetX, int offsetY, int machinePage);
 
     static void drawOrderManagement(Font font, Order dsOrders[], int soLuongOrder, float contentY);

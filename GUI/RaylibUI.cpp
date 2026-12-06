@@ -71,7 +71,7 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
     string p1, string p2, string p3, string p4, string p5, string p6, string p7, string pMsg, 
     int assignScroll, int selectedMachine, bool isHappyHourActive, AdminController* adminCtrl,
     int vDay, int vMonth, int vYear, int vHour, bool isVoucherApplied, int doanhThuMode, string selectedDoanhThuMoc, int doanhThuScroll, int breakdownScroll,
-    Vector<PhieuDoanhThu>& dsMoc, DoanhThuTongHop& dt, int machinePage) 
+    Vector<PhieuDoanhThu>& dsMoc, DoanhThuTongHop& dt, int machinePage, int accountScroll) 
 {
     DrawRectangle(0, 0, 1920, 50, DARKGRAY); 
     
@@ -176,32 +176,43 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
             DrawRectangle(tableX + 1400, contentY + 20, 150, 40, GREEN);
             DrawTextEx(font, "+ THÊM MỚI", {tableX + 1415, contentY + 30}, 20, 1, BLACK);
 
+            Vector<User*> dsTKActive = adminCtrl->layDanhSachTaiKhoanHoatDong();
+            int totalAcc = dsTKActive.size();
+            int maxScroll = (totalAcc > ACCOUNTS_PER_PAGE) ? (totalAcc - ACCOUNTS_PER_PAGE) : 0;
+            int safeScroll = accountScroll;
+            if (safeScroll > maxScroll) safeScroll = maxScroll;
+            if (safeScroll < 0) safeScroll = 0;
+
             float startY = contentY + 150;
-            int i = 0;
-            for (Node<User*>* p = dsTK.getHead(); p != nullptr; p = p->next) {
-                if (p->data->getStatus() == 0) continue;
-                if (i % 2 == 0) DrawRectangle(tableX, startY - 10, 1600, 45, LIGHTGRAY);
-                MayTram* m = adminCtrl->findMachineByUsername(p->data->getUsername());
+            for (int i = safeScroll; i < totalAcc && i < safeScroll + ACCOUNTS_PER_PAGE; i++) {
+                User* u = dsTKActive[i];
+                int rowIdx = i - safeScroll;
+                if (rowIdx % 2 == 0) DrawRectangle(tableX, startY - 10, 1600, 45, LIGHTGRAY);
+                MayTram* m = adminCtrl->findMachineByUsername(u->getUsername());
                 string mayDangNgoi = (m != nullptr) ? TextFormat("Máy %d", m->getId()) : "-";
-                
-                double soDu = p->data->getSoDu();
+                double soDu = u->getSoDu();
 
                 DrawTextEx(font, TextFormat("%d", i + 1), {tableX + 20, startY}, 22, 1, BLACK);
-                DrawTextEx(font, p->data->getUsername().c_str(), {tableX + 150, startY}, 22, 1, BLACK);
-                DrawTextEx(font, p->data->getPassword().c_str(), {tableX + 450, startY}, 22, 1, BLACK);
+                DrawTextEx(font, u->getUsername().c_str(), {tableX + 150, startY}, 22, 1, BLACK);
+                DrawTextEx(font, u->getPassword().c_str(), {tableX + 450, startY}, 22, 1, BLACK);
 
-                string roleStr = (p->data->getRoleId() == 1) ? "ADMIN" : "CLIENT";
+                string roleStr = (u->getRoleId() == 1) ? "ADMIN" : "CLIENT";
                 DrawTextEx(font, roleStr.c_str(), {tableX + 650, startY}, 22, 1, BLACK);
 
                 DrawTextEx(font, mayDangNgoi.c_str(), {tableX + 850, startY}, 22, 1, (mayDangNgoi == "-") ? DARKGRAY : DARKGREEN);
                 DrawTextEx(font, TextFormat("%.0f", soDu), {tableX + 1050, startY}, 22, 1, BLUE);
-                
-                DrawRectangle(tableX + 1280, startY - 5, 80, 30, DARKGREEN); DrawTextEx(font, "Bill", {tableX + 1300, startY}, 20, 1, WHITE); 
+
+                DrawRectangle(tableX + 1280, startY - 5, 80, 30, DARKGREEN); DrawTextEx(font, "Bill", {tableX + 1300, startY}, 20, 1, WHITE);
                 DrawRectangle(tableX + 1380, startY - 5, 80, 30, ORANGE); DrawTextEx(font, "Sửa", {tableX + 1405, startY}, 20, 1, WHITE);
                 DrawRectangle(tableX + 1480, startY - 5, 80, 30, RED);    DrawTextEx(font, "Xóa", {tableX + 1500, startY}, 20, 1, WHITE);
                 startY += 45;
-                i++;
             }
+
+            float scrollX = 1775;
+            DrawRectangle(scrollX, 240, 35, 35, safeScroll > 0 ? DARKBLUE : GRAY);
+            DrawTextEx(font, "/\\", {scrollX + 7, 248}, 18, 1, WHITE);
+            DrawRectangle(scrollX, 880, 35, 35, safeScroll < maxScroll ? DARKBLUE : GRAY);
+            DrawTextEx(font, "\\/", {scrollX + 7, 888}, 18, 1, WHITE);
         }
         else if (currentTab == 2) {
             DrawTextEx(font, "QUẢN LÝ THỰC ĐƠN ĐỒ ĂN (F&B)", {100, contentY}, 35, 1, DARKBLUE);
@@ -962,7 +973,7 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
                 DrawTextEx(font, "Bạn có chắc chắn muốn kết thúc\nphiên chơi và trả máy không?", {750, 450}, 25, 1, BLACK);
             }
             else if (popupState == 5) { 
-                DrawTextEx(font, "SỬA TÀI KHOẢN / NẠP TIỀN", {780, 330}, 28, 1, DARKBLUE);
+                DrawTextEx(font, "ĐỔI MẬT KHẨU / NẠP TIỀN", {780, 330}, 28, 1, DARKBLUE);
                 drawInputField(450, "Mật khẩu (Gõ để đổi):", p1, 1);
                 drawInputField(540, "Số tiền nạp thêm (VNĐ):", p2, 2);
             }

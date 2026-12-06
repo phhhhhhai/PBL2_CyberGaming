@@ -78,7 +78,7 @@ int ClientController::validateLogin(string username, string password, int curren
             bool isAdmin = (p->data->getRoleId() == 1);
             if (isAdmin) return 1; 
 
-            if (currentHour < 7 || currentHour >= 22) return -3; 
+            if (currentHour < 8 || currentHour >= 22) return -3; 
             
             Client* cObj = dynamic_cast<Client*>(p->data);
             if (cObj != nullptr && cObj->getSoDu() <= 0) return -4; 
