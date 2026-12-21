@@ -9,10 +9,14 @@ private:
     int id;
     string tenMon;
     double donGia;
+    int status;
 
 public:
-    MonAn(int i = 0, string ten = "", double gia = 0) 
-        : id(i), tenMon(ten), donGia(gia) {}
+    MonAn(int i = 0, string t = "", double g = 0, int st = 1)
+        : id(i), tenMon(t), donGia(g), status(st) {}
+
+    int getStatus() const { return status; }
+    void setStatus(int st) { status = st; }
 
     int getId() const { return id; }
     string getTenMon() const { return tenMon; }

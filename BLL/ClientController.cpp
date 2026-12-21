@@ -12,7 +12,8 @@ Client* ClientController::findClientByPhone(const string& username) {
 
 MayTram* ClientController::findMachineByUsername(const string& username) {
     for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
-        if (p->data->getCurrentClient() != nullptr &&
+        if (p->data->getStatus() == 1 &&
+            p->data->getCurrentClient() != nullptr &&
             p->data->getCurrentClient()->getUsername() == username) {
             return p->data;
         }
@@ -77,7 +78,7 @@ int ClientController::validateLogin(string username, string password, int curren
             bool isAdmin = (p->data->getRoleId() == 1);
             if (isAdmin) return 1; 
 
-            if (currentHour < 7 || currentHour >= 22) return -3; 
+            if (currentHour < 8 || currentHour >= 22) return -3; 
             
             Client* cObj = dynamic_cast<Client*>(p->data);
             if (cObj != nullptr && cObj->getSoDu() <= 0) return -4; 
@@ -95,7 +96,7 @@ int ClientController::validateLogin(string username, string password, int curren
 int ClientController::datMon(string username, DoublyLinkedList<CartItem*>& cart, Queue<Order*>& ordersQueue, string thoiGian, bool useVoucher) {
     MayTram* m = findMachineByUsername(username);
     Client* c = findClientByPhone(username);
-    if (!m || !c) return -1; 
+    if (!m || !c) return -1;
 
     int nextOrderId = 1;
     for (Node<Order*>* o = ordersQueue.getFront(); o != nullptr; o = o->next) {
@@ -104,7 +105,7 @@ int ClientController::datMon(string username, DoublyLinkedList<CartItem*>& cart,
 
     int vcFlag = useVoucher ? 1 : 0;
     for (Node<CartItem*>* ci = cart.getHead(); ci != nullptr; ci = ci->next) {
-        ordersQueue.enqueue(new Order(nextOrderId++, m->getId(), c->getId(), ci->data->getFoodId(), ci->data->getSoLuong(), 0, 0, thoiGian, vcFlag));
+        ordersQueue.enqueue(new Order(nextOrderId++, m->getId(), c->getId(), ci->data->getFoodId(), ci->data->getTenMon(), ci->data->getDonGia(), ci->data->getSoLuong(), 0, 0, thoiGian, vcFlag));
     }
     cart.clear();
     return 1;

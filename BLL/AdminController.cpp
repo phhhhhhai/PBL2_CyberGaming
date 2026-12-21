@@ -28,16 +28,19 @@ Client* AdminController::findClientById(int id) {
     return nullptr;
 }
 
-MayTram* AdminController::findMachineById(int id) {
+MayTram* AdminController::findMachineById(int id, bool includeDeleted) {
     for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
-        if (p->data->getId() == id) return p->data;
+        if (p->data->getId() == id && (includeDeleted || p->data->getStatus() == 1)) {
+            return p->data;
+        }
     }
     return nullptr;
 }
 
 MayTram* AdminController::findMachineByUsername(const string& username) {
     for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
-        if (p->data->getCurrentClient() != nullptr &&
+        if (p->data->getStatus() == 1 &&
+            p->data->getCurrentClient() != nullptr &&
             p->data->getCurrentClient()->getUsername() == username) {
             return p->data;
         }
@@ -56,7 +59,8 @@ bool AdminController::isDuplicateUser(string phone) {
 }
 
 int AdminController::addTaiKhoan(string phone, string pass, double initialBalance, string thoiGianLog) {
-    if (!isValidPhoneNumber(phone)) return -1; 
+    if (!isValidPhoneNumber(phone)) return -1;
+    if (pass.empty()) return -2; 
     if (initialBalance < 10000) return -3; 
     if (initialBalance > 10000000) return -4; 
     if (isDuplicateUser(phone)) return 0; 
@@ -100,17 +104,18 @@ bool AdminController::updatePassword(string username, string newPass) {
     return false;
 }
 
-int AdminController::assignSeat(string username, int idMay) {
+int AdminController::assignSeat(string username, int idMay, int currentHour) {
+    if (currentHour < 8 || currentHour >= 22) return -6;
     Client* targetClient = findClientByPhone(username);
     if (!targetClient) return -4;
     if (targetClient->getStatus() == 0) return -5;
     MayTram* m = findMachineById(idMay);
-    if (!m) return -1; 
-    if (m->getTrangThai() != 0) return -2; 
+    if (!m) return -1;
+    if (m->getTrangThai() != 0) return -2;
     double gia1Gio = (m->getLoaiMay() == 0) ? 10000 : ((m->getLoaiMay() == 1) ? 14000 : 20000);
-    if (targetClient->getSoDu() < gia1Gio) return -3; 
+    if (targetClient->getSoDu() < gia1Gio) return -3;
     m->assignClient(targetClient);
-    return 1; 
+    return 1;
 }
 
 bool AdminController::isMachineInBooking(int idMay) {
@@ -155,9 +160,11 @@ int AdminController::validateAndAddMonAn(string tenMon, string giaStr) {
 
 int AdminController::addMonAn(string tenMon, double donGia) {
     if (donGia <= 0) return 0;
-    int newId = 1;
-    if (dsMon.getSize() > 0) newId = dsMon.getTail()->data->getId() + 1;
-    dsMon.addTail(new MonAn(newId, tenMon, donGia));
+    int maxId = 0;
+    for (Node<MonAn*>* p = dsMon.getHead(); p != nullptr; p = p->next) {
+        if (p->data->getId() > maxId) maxId = p->data->getId();
+    }
+    dsMon.addTail(new MonAn(maxId + 1, tenMon, donGia, 1));
     return 1;
 }
 
@@ -175,13 +182,38 @@ bool AdminController::updateMonAn(int idSua, string tenMonMoi, double donGiaMoi)
 
 bool AdminController::deleteMonAn(int idXoa) {
     for (Node<MonAn*>* p = dsMon.getHead(); p != nullptr; p = p->next) {
-        if (p->data->getId() == idXoa) {
-            delete p->data;
-            dsMon.remove(p);
+        if (p->data->getId() == idXoa && p->data->getStatus() == 1) {
+            p->data->setStatus(0);
             return true;
         }
     }
     return false;
+}
+
+bool AdminController::restoreMonAn(int idKhoiPhuc) {
+    for (Node<MonAn*>* p = dsMon.getHead(); p != nullptr; p = p->next) {
+        if (p->data->getId() == idKhoiPhuc && p->data->getStatus() == 0) {
+            p->data->setStatus(1);
+            return true;
+        }
+    }
+    return false;
+}
+
+Vector<MonAn*> AdminController::layDanhSachMonHoatDong() {
+    Vector<MonAn*> res;
+    for (Node<MonAn*>* p = dsMon.getHead(); p != nullptr; p = p->next) {
+        if (p->data->getStatus() == 1) res.push_back(p->data);
+    }
+    return res;
+}
+
+Vector<MonAn*> AdminController::layDanhSachMonDaXoa() {
+    Vector<MonAn*> res;
+    for (Node<MonAn*>* p = dsMon.getHead(); p != nullptr; p = p->next) {
+        if (p->data->getStatus() == 0) res.push_back(p->data);
+    }
+    return res;
 }
 
 bool AdminController::deleteTaiKhoan(string username, Queue<Order*>& ordersQueue) {
@@ -285,6 +317,7 @@ int AdminController::validateAndSaveBooking(string phone, string idMayStr, strin
         }
 
         User* targetUser = findUserByPhone(phone);
+        if (targetUser != nullptr && targetUser->getRoleId() == 1) return 0;
         if (targetUser != nullptr && targetUser->getStatus() == 0) return -16;
         if (targetUser != nullptr && targetUser->getPassword() != pass) return -8; 
 
@@ -327,10 +360,11 @@ int AdminController::validateAndSaveBooking(string phone, string idMayStr, strin
         else if (m == 2) maxDays = ((y % 4 == 0 && y % 100 != 0) || (y % 400 == 0)) ? 29 : 28;
         if (d < 1 || d > maxDays) return -5;
 
-        if (gio < 7 || gio >= 22) return -9; 
+        if (gio < 8 || gio >= 22) return -9; 
         if (gio * 60 + phut + thoiLuong > 22 * 60) return -13;
-        MayTram* targetM = findMachineById(idMay);
+        MayTram* targetM = findMachineById(idMay, true);
         if (targetM == nullptr || targetM->getLoaiMay() != 2) return -4;
+        if (targetM->getStatus() == 0) return -18;
 
         int bookTotalDays = tinhTongSoNgay(d, m, y);
 
@@ -468,6 +502,7 @@ Vector<string> AdminController::addVirtualMinutes(int mins, int& vDay, int& vMon
     
     for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
         MayTram* m = p->data;
+        if (m->getStatus() == 0) continue;
         if (m->getTrangThai() == 1 && m->getCurrentClient() != nullptr) {
             string u = m->getCurrentClient()->getUsername();
             double rRate = ClientController::getTickRate(m->getLoaiMay(), isHappyHourActive);
@@ -511,7 +546,7 @@ Vector<string> AdminController::addVirtualMinutes(int mins, int& vDay, int& vMon
         }
     }
     
-    if (vHour < 7 || vHour >= 22 || mins >= 1440) {
+    if (vHour < 8 || vHour >= 22 || mins >= 1440) {
         for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
             MayTram* m = p->data;
             if (m->getTrangThai() != 0) { 
@@ -530,7 +565,8 @@ Vector<string> AdminController::addVirtualMinutes(int mins, int& vDay, int& vMon
             kickedUsers.push_back(bookingKicked[i]);
         }
     }
-    if (mins > 0 || (vHour < 7 || vHour >= 22)) {
+    if (mins > 0 || (vHour < 8 || vHour >= 22)) {
+        FileManager::saveTaiKhoan("Data/TaiKhoan.txt", dsTaiKhoan);
         FileManager::saveGrid("Data/MayTram.txt", dsMay);
         FileManager::saveBookings("Data/Booking.txt", dsDatLich);
     }
@@ -544,24 +580,17 @@ void AdminController::thanhToanBill(Queue<Order*>& q, DoublyLinkedList<MonAn*>& 
             if (p->data->getPaid() == 0) allPaid = false;
         }
     }
-    
-    int newState = allPaid ? 0 : 1; 
+
+    int newState = allPaid ? 0 : 1;
 
     if (newState == 1) {
         for (Node<Order*>* p = q.getFront(); p != nullptr; p = p->next) {
             if (p->data->getUserId() == userId && p->data->getThoiGian() == thoiGianBill && p->data->getPaid() == 0) {
-                p->data->setPaid(1); 
-                
-                string tenMon = "Unknown";
-                double thanhTienGoc = 0;
-                
-                for (Node<MonAn*>* m = dsMon.getHead(); m != nullptr; m = m->next) {
-                    if (m->data->getId() == p->data->getIdMon()) {
-                        tenMon = m->data->getTenMon();
-                        thanhTienGoc = m->data->getDonGia() * p->data->getSoLuong();
-                        break;
-                    }
-                }
+                p->data->setPaid(1);
+
+                string tenMon = p->data->getTenMon().empty() ? "Unknown" : p->data->getTenMon();
+                double thanhTienGoc = p->data->getDonGia() * p->data->getSoLuong();
+
                 GiaHoaDon* boTinh = (p->data->getVoucherUsed() == 1)
                     ? static_cast<GiaHoaDon*>(new GiaHoaDonVoucher10())
                     : static_cast<GiaHoaDon*>(new GiaHoaDonGoc());
@@ -571,7 +600,7 @@ void AdminController::thanhToanBill(Queue<Order*>& q, DoublyLinkedList<MonAn*>& 
                 FileManager::logDoanhThu(thoiGianLog, "FNB", userId, tenMon, p->data->getSoLuong(), thucTra);
             }
         }
-    } 
+    }
     else {
         for (Node<Order*>* p = q.getFront(); p != nullptr; p = p->next) {
             if (p->data->getUserId() == userId && p->data->getThoiGian() == thoiGianBill) {
@@ -647,26 +676,20 @@ Vector<HoaDonDTO> AdminController::getDanhSachHoaDon(Queue<Order*>& ordersQueue)
     Vector<HoaDonDTO> bills;
     for (Node<Order*>* p = ordersQueue.getFront(); p != nullptr; p = p->next) {
         Order* o = p->data;
+        double tienMon = o->getDonGia() * o->getSoLuong();
         bool found = false;
         for (int k = 0; k < bills.size(); k++) {
             if (bills[k].userId == o->getUserId() && bills[k].thoiGian == o->getThoiGian()) {
-                double gia = 0;
-                for (Node<MonAn*>* m = dsMon.getHead(); m != nullptr; m = m->next) {
-                    if (m->data->getId() == o->getIdMon()) { gia = m->data->getDonGia(); break; }
-                }
-                bills[k].thanhTien += gia * o->getSoLuong();
+                bills[k].thanhTien += tienMon;
                 if (o->getVoucherUsed() == 1) bills[k].coVoucher = 1;
-                if (o->getStatus() == 0) bills[k].trangThai = 0; 
-                if (o->getPaid() == 0) bills[k].thanhToan = 0;   
-                found = true; break;
+                if (o->getStatus() == 0) bills[k].trangThai = 0;
+                if (o->getPaid() == 0) bills[k].thanhToan = 0;
+                found = true;
+                break;
             }
         }
         if (!found) {
-            double giaBanDau = 0;
-            for (Node<MonAn*>* m = dsMon.getHead(); m != nullptr; m = m->next) {
-                if (m->data->getId() == o->getIdMon()) { giaBanDau = m->data->getDonGia() * o->getSoLuong(); break; }
-            }
-            HoaDonDTO b(o->getUserId(), o->getThoiGian(), o->getMachineId(), giaBanDau, 0, giaBanDau, o->getStatus(), o->getPaid(), o->getVoucherUsed());
+            HoaDonDTO b(o->getUserId(), o->getThoiGian(), o->getMachineId(), tienMon, 0, tienMon, o->getStatus(), o->getPaid(), o->getVoucherUsed());
             bills.push_back(b);
         }
     }
@@ -1068,4 +1091,67 @@ Vector<string> AdminController::layCacMocThoiGianBill(int userId, Queue<Order*>&
         }
     }
     return bills;
+}
+
+int AdminController::addMayTram(int loaiMay) {
+    if (loaiMay < 0 || loaiMay > 2) return -1;
+    int maxId = 0;
+    for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
+        if (p->data->getId() > maxId) maxId = p->data->getId();
+    }
+    MayTram* m = new MayTram(maxId + 1, loaiMay, 0);
+    dsMay.addTail(m);
+    return m->getId();
+}
+
+int AdminController::deleteMayTram(int idMay) {
+    MayTram* target = findMachineById(idMay);
+    if (target == nullptr) return -1;
+    if (target->getTrangThai() != 0) return -2;
+
+    for (Node<DatLich*>* b = dsDatLich.getHead(); b != nullptr; b = b->next) {
+        if (b->data->getIdMay() == idMay && (b->data->getTrangThai() == 0 || b->data->getTrangThai() == 1)) {
+            return -3;
+        }
+    }
+
+    target->setStatus(0);
+    return 1;
+}
+
+int AdminController::restoreMayTram(int idMay) {
+    for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
+        if (p->data->getId() == idMay && p->data->getStatus() == 0) {
+            p->data->setStatus(1);
+            p->data->setTrangThai(0);
+            return 1;
+        }
+    }
+    return -1;
+}
+
+Vector<MayTram*> AdminController::layDanhSachMayHoatDong() {
+    Vector<MayTram*> res;
+    for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
+        if (p->data->getStatus() == 1) res.push_back(p->data);
+    }
+    return res;
+}
+
+Vector<MayTram*> AdminController::layDanhSachMayDaXoa() {
+    Vector<MayTram*> res;
+    for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
+        if (p->data->getStatus() == 0) res.push_back(p->data);
+    }
+    return res;
+}
+
+Vector<User*> AdminController::layDanhSachTaiKhoanHoatDong() {
+    Vector<User*> kq;
+    for (Node<User*>* p = dsTaiKhoan.getHead(); p != nullptr; p = p->next) {
+        if (p->data->getStatus() == 1) {
+            kq.push_back(p->data);
+        }
+    }
+    return kq;
 }

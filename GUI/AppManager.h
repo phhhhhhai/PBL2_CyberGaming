@@ -58,6 +58,7 @@ private:
     string popMsg = "";
     int assignScroll = 0; 
     int loginScroll = 0;
+    int accountScroll = 0;
     bool isHappyHourActive = false; 
     bool isVoucherApplied = false;
     float secondCounter;
