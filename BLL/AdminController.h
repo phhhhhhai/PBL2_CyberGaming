@@ -14,6 +14,7 @@
 #include "../BLL/Queue.h"
 #include "../BLL/Pricing.h"
 #include "../BLL/AVLTree.h"
+#include "../BLL/HashTable.h"
 #include <string>
 
 using namespace std;

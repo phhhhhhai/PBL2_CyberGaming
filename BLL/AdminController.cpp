@@ -674,25 +674,27 @@ int AdminController::deleteOrder(Queue<Order*>& q, int orderId) {
 
 Vector<HoaDonDTO> AdminController::getDanhSachHoaDon(Queue<Order*>& ordersQueue) {
     Vector<HoaDonDTO> bills;
+    HashTable<string, int> billIndexMap(101);
+
     for (Node<Order*>* p = ordersQueue.getFront(); p != nullptr; p = p->next) {
         Order* o = p->data;
         double tienMon = o->getDonGia() * o->getSoLuong();
-        bool found = false;
-        for (int k = 0; k < bills.size(); k++) {
-            if (bills[k].userId == o->getUserId() && bills[k].thoiGian == o->getThoiGian()) {
-                bills[k].thanhTien += tienMon;
-                if (o->getVoucherUsed() == 1) bills[k].coVoucher = 1;
-                if (o->getStatus() == 0) bills[k].trangThai = 0;
-                if (o->getPaid() == 0) bills[k].thanhToan = 0;
-                found = true;
-                break;
-            }
-        }
-        if (!found) {
+        string key = to_string(o->getUserId()) + "_" + o->getThoiGian();
+        int* idxPtr = billIndexMap.search(key);
+
+        if (idxPtr != nullptr) {
+            int k = *idxPtr;
+            bills[k].thanhTien += tienMon;
+            if (o->getVoucherUsed() == 1) bills[k].coVoucher = 1;
+            if (o->getStatus() == 0) bills[k].trangThai = 0;
+            if (o->getPaid() == 0) bills[k].thanhToan = 0;
+        } else {
             HoaDonDTO b(o->getUserId(), o->getThoiGian(), o->getMachineId(), tienMon, 0, tienMon, o->getStatus(), o->getPaid(), o->getVoucherUsed());
             bills.push_back(b);
+            billIndexMap.insertOrUpdate(key, bills.size() - 1);
         }
     }
+
     for (int k = 0; k < bills.size(); k++) {
         GiaHoaDon* boTinh = (bills[k].coVoucher == 1)
             ? static_cast<GiaHoaDon*>(new GiaHoaDonVoucher10())
