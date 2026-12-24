@@ -13,6 +13,7 @@
 #include "../BLL/Vector.h"
 #include "../BLL/Queue.h"
 #include "../BLL/Pricing.h"
+#include "../BLL/AVLTree.h"
 #include <string>
 
 using namespace std;
