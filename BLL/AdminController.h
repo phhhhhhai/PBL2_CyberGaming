@@ -52,6 +52,9 @@ private:
     DoublyLinkedList<DatLich*>& dsDatLich;
     DoublyLinkedList<MonAn*>& dsMon;
     DoublyLinkedList<MayTram*>& dsMay;
+    HashTable<string, User*>& userByPhone;
+    HashTable<int, User*>& userById;
+    AVLTree<int, MayTram*>& machineById;
     User* findUserByPhone(const string& phone);
     Client* findClientByPhone(const string& phone);
 public:
@@ -65,7 +68,9 @@ public:
     Vector<MayTram*> layDanhSachMayDaXoa();
 
     AdminController(DoublyLinkedList<User*>& users, DoublyLinkedList<DatLich*>& bookings,
-                    DoublyLinkedList<MonAn*>& foods, DoublyLinkedList<MayTram*>& machines);
+                    DoublyLinkedList<MonAn*>& foods, DoublyLinkedList<MayTram*>& machines,
+                    HashTable<string, User*>& phoneIdx, HashTable<int, User*>& idIdx,
+                    AVLTree<int, MayTram*>& machineIdx);
                     
     Client* findClientById(int id);    
     MayTram* findMachineByUsername(const string& username);

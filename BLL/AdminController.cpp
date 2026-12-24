@@ -5,14 +5,15 @@
 #include "ClientController.h"
 
 AdminController::AdminController(DoublyLinkedList<User*>& users, DoublyLinkedList<DatLich*>& bookings,
-                                 DoublyLinkedList<MonAn*>& foods, DoublyLinkedList<MayTram*>& machines)
-    : dsTaiKhoan(users), dsDatLich(bookings), dsMon(foods), dsMay(machines) {}
+                                 DoublyLinkedList<MonAn*>& foods, DoublyLinkedList<MayTram*>& machines,
+                                 HashTable<string, User*>& phoneIdx, HashTable<int, User*>& idIdx,
+                                 AVLTree<int, MayTram*>& machineIdx)
+    : dsTaiKhoan(users), dsDatLich(bookings), dsMon(foods), dsMay(machines),
+      userByPhone(phoneIdx), userById(idIdx), machineById(machineIdx) {}
 
 User* AdminController::findUserByPhone(const string& phone) {
-    for (Node<User*>* p = dsTaiKhoan.getHead(); p != nullptr; p = p->next) {
-        if (p->data->getUsername() == phone) return p->data;
-    }
-    return nullptr;
+    User** found = userByPhone.search(phone);
+    return (found != nullptr) ? *found : nullptr;
 }
 
 Client* AdminController::findClientByPhone(const string& phone) {
@@ -20,21 +21,15 @@ Client* AdminController::findClientByPhone(const string& phone) {
 }
 
 Client* AdminController::findClientById(int id) {
-    for (Node<User*>* p = dsTaiKhoan.getHead(); p != nullptr; p = p->next) {
-        if (p->data->getId() == id) {
-            return dynamic_cast<Client*>(p->data);
-        }
-    }
-    return nullptr;
+    User** found = userById.search(id);
+    return (found != nullptr) ? dynamic_cast<Client*>(*found) : nullptr;
 }
 
 MayTram* AdminController::findMachineById(int id, bool includeDeleted) {
-    for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
-        if (p->data->getId() == id && (includeDeleted || p->data->getStatus() == 1)) {
-            return p->data;
-        }
-    }
-    return nullptr;
+    MayTram** found = machineById.search(id);
+    if (found == nullptr) return nullptr;
+    if (!includeDeleted && (*found)->getStatus() == 0) return nullptr;
+    return *found;
 }
 
 MayTram* AdminController::findMachineByUsername(const string& username) {
@@ -67,7 +62,10 @@ int AdminController::addTaiKhoan(string phone, string pass, double initialBalanc
 
     int newId = 1;
     if (dsTaiKhoan.getSize() > 0) newId = dsTaiKhoan.getTail()->data->getId() + 1;
-    dsTaiKhoan.addTail(new Client(newId, phone, pass, initialBalance));
+    Client* newClient = new Client(newId, phone, pass, initialBalance);
+    dsTaiKhoan.addTail(newClient);
+    userByPhone.insertOrUpdate(phone, newClient);
+    userById.insertOrUpdate(newId, newClient);
     if (!thoiGianLog.empty()) {
         FileManager::logDoanhThu(thoiGianLog, "NAP", newId, "Nap_Tien_Tao_Tai_Khoan", 1, initialBalance);
     }
@@ -75,24 +73,15 @@ int AdminController::addTaiKhoan(string phone, string pass, double initialBalanc
 }
 
 bool AdminController::napTien(string username, double amount, string thoiGianLog) {
-    if (amount <= 0 || amount > 5000000) return false; 
-    
-    for (Node<User*>* u = dsTaiKhoan.getHead(); u != nullptr; u = u->next) {
-        if (u->data->getUsername() == username) {
-            Client* c = dynamic_cast<Client*>(u->data);
-            if (c != nullptr) {
-                if (c->getSoDu() + amount > 10000000) return false; 
-                
-                c->setSoDu(c->getSoDu() + amount);
-                
-                if (!thoiGianLog.empty()) {
-                    FileManager::logDoanhThu(thoiGianLog, "NAP", c->getId(), "Nap_Tien_Truc_Tiep", 1, amount);
-                }
-                return true;
-            }
-        }
+    if (amount <= 0 || amount > 5000000) return false;
+    Client* c = findClientByPhone(username);
+    if (c == nullptr) return false;
+    if (c->getSoDu() + amount > 10000000) return false;
+    c->setSoDu(c->getSoDu() + amount);
+    if (!thoiGianLog.empty()) {
+        FileManager::logDoanhThu(thoiGianLog, "NAP", c->getId(), "Nap_Tien_Truc_Tiep", 1, amount);
     }
-    return false;
+    return true;
 }
 
 bool AdminController::updatePassword(string username, string newPass) {
@@ -392,6 +381,8 @@ int AdminController::validateAndSaveBooking(string phone, string idMayStr, strin
                 if (dsTaiKhoan.getSize() > 0) newClientId = dsTaiKhoan.getTail()->data->getId() + 1;
                 cUser = new Client(newClientId, phone, pass, 0, 1);
                 dsTaiKhoan.addTail(cUser);
+                userByPhone.insertOrUpdate(phone, cUser);
+                userById.insertOrUpdate(newClientId, cUser);
             }
 
             cUser->napTien(tienNap);
@@ -572,7 +563,6 @@ Vector<string> AdminController::addVirtualMinutes(int mins, int& vDay, int& vMon
     }
     return kickedUsers;
 }
-
 void AdminController::thanhToanBill(Queue<Order*>& q, DoublyLinkedList<MonAn*>& dsMon, int userId, string thoiGianBill, string thoiGianLog) {
     bool allPaid = true;
     for (Node<Order*>* p = q.getFront(); p != nullptr; p = p->next) {
@@ -1047,10 +1037,8 @@ DoanhThuTongHop AdminController::thongKeDoanhThuChiTiet(string mocGoc, int mode)
 }
 
 string AdminController::getUsernameById(int userId) {
-    for (Node<User*>* u = dsTaiKhoan.getHead(); u != nullptr; u = u->next) {
-        if (u->data->getId() == userId) return u->data->getUsername();
-    }
-    return "";
+    User** found = userById.search(userId);
+    return (found != nullptr) ? (*found)->getUsername() : "";
 }
 
 int AdminController::getUserIdByUsername(const string& username) {
@@ -1089,6 +1077,7 @@ int AdminController::addMayTram(int loaiMay) {
     }
     MayTram* m = new MayTram(maxId + 1, loaiMay, 0);
     dsMay.addTail(m);
+    machineById.insertOrUpdate(m->getId(), m);
     return m->getId();
 }
 
@@ -1108,20 +1097,21 @@ int AdminController::deleteMayTram(int idMay) {
 }
 
 int AdminController::restoreMayTram(int idMay) {
-    for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
-        if (p->data->getId() == idMay && p->data->getStatus() == 0) {
-            p->data->setStatus(1);
-            p->data->setTrangThai(0);
-            return 1;
-        }
+    MayTram* target = findMachineById(idMay, true);
+    if (target != nullptr && target->getStatus() == 0) {
+        target->setStatus(1);
+        target->setTrangThai(0);
+        return 1;
     }
     return -1;
 }
 
 Vector<MayTram*> AdminController::layDanhSachMayHoatDong() {
+    Vector<MayTram*> all;
+    machineById.inorder(all);
     Vector<MayTram*> res;
-    for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
-        if (p->data->getStatus() == 1) res.push_back(p->data);
+    for (int i = 0; i < all.size(); i++) {
+        if (all[i]->getStatus() == 1) res.push_back(all[i]);
     }
     return res;
 }
