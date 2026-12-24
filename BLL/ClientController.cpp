@@ -106,6 +106,7 @@ int ClientController::datMon(string username, DoublyLinkedList<CartItem*>& cart,
     int vcFlag = useVoucher ? 1 : 0;
     for (Node<CartItem*>* ci = cart.getHead(); ci != nullptr; ci = ci->next) {
         ordersQueue.enqueue(new Order(nextOrderId++, m->getId(), c->getId(), ci->data->getFoodId(), ci->data->getTenMon(), ci->data->getDonGia(), ci->data->getSoLuong(), 0, 0, thoiGian, vcFlag));
+        delete ci->data;
     }
     cart.clear();
     return 1;
