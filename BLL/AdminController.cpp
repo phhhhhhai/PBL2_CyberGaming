@@ -5,14 +5,15 @@
 #include "ClientController.h"
 
 AdminController::AdminController(DoublyLinkedList<User*>& users, DoublyLinkedList<DatLich*>& bookings,
-                                 DoublyLinkedList<MonAn*>& foods, DoublyLinkedList<MayTram*>& machines)
-    : dsTaiKhoan(users), dsDatLich(bookings), dsMon(foods), dsMay(machines) {}
+                                 DoublyLinkedList<MonAn*>& foods, DoublyLinkedList<MayTram*>& machines,
+                                 HashTable<string, User*>& phoneIdx, HashTable<int, User*>& idIdx,
+                                 AVLTree<int, MayTram*>& machineIdx)
+    : dsTaiKhoan(users), dsDatLich(bookings), dsMon(foods), dsMay(machines),
+      userByPhone(phoneIdx), userById(idIdx), machineById(machineIdx) {}
 
 User* AdminController::findUserByPhone(const string& phone) {
-    for (Node<User*>* p = dsTaiKhoan.getHead(); p != nullptr; p = p->next) {
-        if (p->data->getUsername() == phone) return p->data;
-    }
-    return nullptr;
+    User** found = userByPhone.search(phone);
+    return (found != nullptr) ? *found : nullptr;
 }
 
 Client* AdminController::findClientByPhone(const string& phone) {
@@ -20,21 +21,15 @@ Client* AdminController::findClientByPhone(const string& phone) {
 }
 
 Client* AdminController::findClientById(int id) {
-    for (Node<User*>* p = dsTaiKhoan.getHead(); p != nullptr; p = p->next) {
-        if (p->data->getId() == id) {
-            return dynamic_cast<Client*>(p->data);
-        }
-    }
-    return nullptr;
+    User** found = userById.search(id);
+    return (found != nullptr) ? dynamic_cast<Client*>(*found) : nullptr;
 }
 
 MayTram* AdminController::findMachineById(int id, bool includeDeleted) {
-    for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
-        if (p->data->getId() == id && (includeDeleted || p->data->getStatus() == 1)) {
-            return p->data;
-        }
-    }
-    return nullptr;
+    MayTram** found = machineById.search(id);
+    if (found == nullptr) return nullptr;
+    if (!includeDeleted && (*found)->getStatus() == 0) return nullptr;
+    return *found;
 }
 
 MayTram* AdminController::findMachineByUsername(const string& username) {
@@ -67,7 +62,10 @@ int AdminController::addTaiKhoan(string phone, string pass, double initialBalanc
 
     int newId = 1;
     if (dsTaiKhoan.getSize() > 0) newId = dsTaiKhoan.getTail()->data->getId() + 1;
-    dsTaiKhoan.addTail(new Client(newId, phone, pass, initialBalance));
+    Client* newClient = new Client(newId, phone, pass, initialBalance);
+    dsTaiKhoan.addTail(newClient);
+    userByPhone.insertOrUpdate(phone, newClient);
+    userById.insertOrUpdate(newId, newClient);
     if (!thoiGianLog.empty()) {
         FileManager::logDoanhThu(thoiGianLog, "NAP", newId, "Nap_Tien_Tao_Tai_Khoan", 1, initialBalance);
     }
@@ -75,24 +73,15 @@ int AdminController::addTaiKhoan(string phone, string pass, double initialBalanc
 }
 
 bool AdminController::napTien(string username, double amount, string thoiGianLog) {
-    if (amount <= 0 || amount > 5000000) return false; 
-    
-    for (Node<User*>* u = dsTaiKhoan.getHead(); u != nullptr; u = u->next) {
-        if (u->data->getUsername() == username) {
-            Client* c = dynamic_cast<Client*>(u->data);
-            if (c != nullptr) {
-                if (c->getSoDu() + amount > 10000000) return false; 
-                
-                c->setSoDu(c->getSoDu() + amount);
-                
-                if (!thoiGianLog.empty()) {
-                    FileManager::logDoanhThu(thoiGianLog, "NAP", c->getId(), "Nap_Tien_Truc_Tiep", 1, amount);
-                }
-                return true;
-            }
-        }
+    if (amount <= 0 || amount > 5000000) return false;
+    Client* c = findClientByPhone(username);
+    if (c == nullptr) return false;
+    if (c->getSoDu() + amount > 10000000) return false;
+    c->setSoDu(c->getSoDu() + amount);
+    if (!thoiGianLog.empty()) {
+        FileManager::logDoanhThu(thoiGianLog, "NAP", c->getId(), "Nap_Tien_Truc_Tiep", 1, amount);
     }
-    return false;
+    return true;
 }
 
 bool AdminController::updatePassword(string username, string newPass) {
@@ -392,6 +381,8 @@ int AdminController::validateAndSaveBooking(string phone, string idMayStr, strin
                 if (dsTaiKhoan.getSize() > 0) newClientId = dsTaiKhoan.getTail()->data->getId() + 1;
                 cUser = new Client(newClientId, phone, pass, 0, 1);
                 dsTaiKhoan.addTail(cUser);
+                userByPhone.insertOrUpdate(phone, cUser);
+                userById.insertOrUpdate(newClientId, cUser);
             }
 
             cUser->napTien(tienNap);
@@ -572,7 +563,6 @@ Vector<string> AdminController::addVirtualMinutes(int mins, int& vDay, int& vMon
     }
     return kickedUsers;
 }
-
 void AdminController::thanhToanBill(Queue<Order*>& q, DoublyLinkedList<MonAn*>& dsMon, int userId, string thoiGianBill, string thoiGianLog) {
     bool allPaid = true;
     for (Node<Order*>* p = q.getFront(); p != nullptr; p = p->next) {
@@ -674,25 +664,27 @@ int AdminController::deleteOrder(Queue<Order*>& q, int orderId) {
 
 Vector<HoaDonDTO> AdminController::getDanhSachHoaDon(Queue<Order*>& ordersQueue) {
     Vector<HoaDonDTO> bills;
+    HashTable<string, int> billIndexMap(101);
+
     for (Node<Order*>* p = ordersQueue.getFront(); p != nullptr; p = p->next) {
         Order* o = p->data;
         double tienMon = o->getDonGia() * o->getSoLuong();
-        bool found = false;
-        for (int k = 0; k < bills.size(); k++) {
-            if (bills[k].userId == o->getUserId() && bills[k].thoiGian == o->getThoiGian()) {
-                bills[k].thanhTien += tienMon;
-                if (o->getVoucherUsed() == 1) bills[k].coVoucher = 1;
-                if (o->getStatus() == 0) bills[k].trangThai = 0;
-                if (o->getPaid() == 0) bills[k].thanhToan = 0;
-                found = true;
-                break;
-            }
-        }
-        if (!found) {
+        string key = to_string(o->getUserId()) + "_" + o->getThoiGian();
+        int* idxPtr = billIndexMap.search(key);
+
+        if (idxPtr != nullptr) {
+            int k = *idxPtr;
+            bills[k].thanhTien += tienMon;
+            if (o->getVoucherUsed() == 1) bills[k].coVoucher = 1;
+            if (o->getStatus() == 0) bills[k].trangThai = 0;
+            if (o->getPaid() == 0) bills[k].thanhToan = 0;
+        } else {
             HoaDonDTO b(o->getUserId(), o->getThoiGian(), o->getMachineId(), tienMon, 0, tienMon, o->getStatus(), o->getPaid(), o->getVoucherUsed());
             bills.push_back(b);
+            billIndexMap.insertOrUpdate(key, bills.size() - 1);
         }
     }
+
     for (int k = 0; k < bills.size(); k++) {
         GiaHoaDon* boTinh = (bills[k].coVoucher == 1)
             ? static_cast<GiaHoaDon*>(new GiaHoaDonVoucher10())
@@ -945,40 +937,31 @@ string AdminController::formatMocDoanhThu(string goc, int mode) const {
 }
 
 Vector<PhieuDoanhThu> AdminController::layDanhSachMocDoanhThu(int mode) {
-    Vector<string> dsMoc;
+    AVLTree<string, PhieuDoanhThu> treeMoc;
     Vector<GiaoDichDoanhThu> dsLog;
     FileManager::loadDoanhThu("Data/DoanhThu.txt", dsLog);
-    
+
     for (int i = 0; i < dsLog.size(); i++) {
         string tg = dsLog[i].getThoiGian();
         if (tg.length() >= 8) {
             string key = "";
             if (mode == 0) key = tg.substr(0, 8);
-            else if (mode == 1) { 
+            else if (mode == 1) {
                 int d = stoi(tg.substr(6, 2));
                 int w = (d <= 7) ? 1 : ((d <= 14) ? 2 : ((d <= 21) ? 3 : 4));
                 key = tg.substr(0, 6) + to_string(w);
             }
-            else if (mode == 2) key = tg.substr(0, 6); 
+            else if (mode == 2) key = tg.substr(0, 6);
             else if (mode == 3) key = tg.substr(0, 4);
 
-            if (!dsMoc.contains(key)) dsMoc.push_back(key);
-        }
-    }
-    
-    for (int i = 0; i < dsMoc.size() - 1; i++) {
-        for (int j = i + 1; j < dsMoc.size(); j++) {
-            if (dsMoc[j] > dsMoc[i]) {
-                string tmp = dsMoc[i]; dsMoc[i] = dsMoc[j]; dsMoc[j] = tmp;
+            if (treeMoc.search(key) == nullptr) {
+                treeMoc.insertOrUpdate(key, PhieuDoanhThu(key, formatMocDoanhThu(key, mode)));
             }
         }
     }
 
     Vector<PhieuDoanhThu> kq;
-    for (int i = 0; i < dsMoc.size(); i++) {
-        kq.push_back(PhieuDoanhThu(dsMoc[i], formatMocDoanhThu(dsMoc[i], mode)));
-    }
-    
+    treeMoc.reverseInorder(kq);
     return kq;
 }
 
@@ -986,9 +969,11 @@ DoanhThuTongHop AdminController::thongKeDoanhThuChiTiet(string mocGoc, int mode)
     DoanhThuTongHop kq;
     kq.tongKet.tieuDeGoc = mocGoc;
     kq.tongKet.tieuDeHienThi = formatMocDoanhThu(mocGoc, mode);
-    
+
     Vector<GiaoDichDoanhThu> dsLog;
     FileManager::loadDoanhThu("Data/DoanhThu.txt", dsLog);
+
+    AVLTree<string, PhieuDoanhThu> treeChiTiet;
 
     for (int i = 0; i < dsLog.size(); i++) {
         string tg = dsLog[i].getThoiGian();
@@ -1004,10 +989,10 @@ DoanhThuTongHop AdminController::thongKeDoanhThuChiTiet(string mocGoc, int mode)
         else if (mode == 2) keyLog = tg.substr(0, 6);
         else if (mode == 3) keyLog = tg.substr(0, 4);
 
-        if (keyLog == mocGoc) { 
+        if (keyLog == mocGoc) {
             string loai = dsLog[i].getLoai();
             double tien = dsLog[i].getThanhTien();
-            
+
             if (loai == "NAP") kq.tongKet.tongNap += tien;
             else if (loai == "BOK") kq.tongKet.tongBooking += tien;
             else if (loai == "FNB") kq.tongKet.tongFnB += tien;
@@ -1017,52 +1002,43 @@ DoanhThuTongHop AdminController::thongKeDoanhThuChiTiet(string mocGoc, int mode)
                 childKey = tg + "_" + loai;
                 childTitle = tg.length() >= 13 ? (tg.substr(9, 2) + ":" + tg.substr(11, 2) + " - " + loai) : loai;
             }
-            else if (mode == 1) { 
-                childKey = tg.substr(0, 8); childTitle = formatMocDoanhThu(childKey, 0);
+            else if (mode == 1) {
+                childKey = tg.substr(0, 8);
+                childTitle = formatMocDoanhThu(childKey, 0);
             }
-            else if (mode == 2) { 
+            else if (mode == 2) {
                 int d = stoi(tg.substr(6, 2));
                 int w = (d <= 7) ? 1 : ((d <= 14) ? 2 : ((d <= 21) ? 3 : 4));
-                childKey = tg.substr(0, 6) + to_string(w); 
+                childKey = tg.substr(0, 6) + to_string(w);
                 childTitle = formatMocDoanhThu(childKey, 1);
             }
-            else if (mode == 3) { 
-                childKey = tg.substr(0, 6); 
+            else if (mode == 3) {
+                childKey = tg.substr(0, 6);
                 childTitle = formatMocDoanhThu(childKey, 2);
             }
 
-            int foundIdx = -1;
-            for (int j = 0; j < kq.chiTiet.size(); j++) {
-                if (kq.chiTiet[j].tieuDeGoc == childKey) { foundIdx = j; break; }
-            }
-            
-            if (foundIdx == -1) {
+            PhieuDoanhThu* existing = treeChiTiet.search(childKey);
+            if (existing == nullptr) {
                 PhieuDoanhThu p(childKey, childTitle);
-                kq.chiTiet.push_back(p);
-                foundIdx = kq.chiTiet.size() - 1;
-            }
-            
-            if (loai == "NAP") kq.chiTiet[foundIdx].tongNap += tien;
-            else if (loai == "BOK") kq.chiTiet[foundIdx].tongBooking += tien;
-            else if (loai == "FNB") kq.chiTiet[foundIdx].tongFnB += tien;
-        }
-    }
-    
-    for (int i = 0; i < kq.chiTiet.size() - 1; i++) {
-        for (int j = i + 1; j < kq.chiTiet.size(); j++) {
-            if (kq.chiTiet[j].tieuDeGoc > kq.chiTiet[i].tieuDeGoc) {
-                PhieuDoanhThu tmp = kq.chiTiet[i]; kq.chiTiet[i] = kq.chiTiet[j]; kq.chiTiet[j] = tmp;
+                if (loai == "NAP") p.tongNap += tien;
+                else if (loai == "BOK") p.tongBooking += tien;
+                else if (loai == "FNB") p.tongFnB += tien;
+                treeChiTiet.insertOrUpdate(childKey, p);
+            } else {
+                if (loai == "NAP") existing->tongNap += tien;
+                else if (loai == "BOK") existing->tongBooking += tien;
+                else if (loai == "FNB") existing->tongFnB += tien;
             }
         }
     }
+
+    treeChiTiet.reverseInorder(kq.chiTiet);
     return kq;
 }
 
 string AdminController::getUsernameById(int userId) {
-    for (Node<User*>* u = dsTaiKhoan.getHead(); u != nullptr; u = u->next) {
-        if (u->data->getId() == userId) return u->data->getUsername();
-    }
-    return "";
+    User** found = userById.search(userId);
+    return (found != nullptr) ? (*found)->getUsername() : "";
 }
 
 int AdminController::getUserIdByUsername(const string& username) {
@@ -1101,6 +1077,7 @@ int AdminController::addMayTram(int loaiMay) {
     }
     MayTram* m = new MayTram(maxId + 1, loaiMay, 0);
     dsMay.addTail(m);
+    machineById.insertOrUpdate(m->getId(), m);
     return m->getId();
 }
 
@@ -1120,20 +1097,21 @@ int AdminController::deleteMayTram(int idMay) {
 }
 
 int AdminController::restoreMayTram(int idMay) {
-    for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
-        if (p->data->getId() == idMay && p->data->getStatus() == 0) {
-            p->data->setStatus(1);
-            p->data->setTrangThai(0);
-            return 1;
-        }
+    MayTram* target = findMachineById(idMay, true);
+    if (target != nullptr && target->getStatus() == 0) {
+        target->setStatus(1);
+        target->setTrangThai(0);
+        return 1;
     }
     return -1;
 }
 
 Vector<MayTram*> AdminController::layDanhSachMayHoatDong() {
+    Vector<MayTram*> all;
+    machineById.inorder(all);
     Vector<MayTram*> res;
-    for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
-        if (p->data->getStatus() == 1) res.push_back(p->data);
+    for (int i = 0; i < all.size(); i++) {
+        if (all[i]->getStatus() == 1) res.push_back(all[i]);
     }
     return res;
 }

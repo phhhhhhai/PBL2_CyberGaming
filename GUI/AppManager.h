@@ -14,6 +14,8 @@
 #include "../BLL/DoublyLinkedList.h"
 #include "../BLL/Queue.h"
 #include "../BLL/Vector.h"
+#include "../BLL/AVLTree.h"
+#include "../BLL/HashTable.h"
 #include "../BLL/AdminController.h"
 #include "../BLL/ClientController.h"
 #include "../DAL/FileManager.h"
@@ -33,6 +35,9 @@ private:
     ClientController* clientCtrl;
 
     DoublyLinkedList<MayTram*> dsMay;
+    HashTable<string, User*> userByPhone;
+    HashTable<int, User*> userById;
+    AVLTree<int, MayTram*> machineById;
     int machinePage = 0;
 
     int appState;          

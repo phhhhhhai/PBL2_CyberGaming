@@ -46,6 +46,8 @@ public:
 
     int size() const { return currentSize; }
 
+    void clear() { currentSize = 0; }
+
     T& operator[](int index) { return data[index]; }
     const T& operator[](int index) const { return data[index]; }
 

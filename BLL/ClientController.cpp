@@ -1,13 +1,12 @@
 #include "ClientController.h"
 
-ClientController::ClientController(DoublyLinkedList<User*>& users, DoublyLinkedList<MayTram*>& machines)
-    : dsTaiKhoan(users), dsMay(machines) {}
+ClientController::ClientController(DoublyLinkedList<User*>& users, DoublyLinkedList<MayTram*>& machines,
+                                   HashTable<string, User*>& phoneIdx)
+    : dsTaiKhoan(users), dsMay(machines), userByPhone(phoneIdx) {}
 
 Client* ClientController::findClientByPhone(const string& username) {
-    for (Node<User*>* p = dsTaiKhoan.getHead(); p != nullptr; p = p->next) {
-        if (p->data->getUsername() == username) return dynamic_cast<Client*>(p->data);
-    }
-    return nullptr;
+    User** found = userByPhone.search(username);
+    return (found != nullptr) ? dynamic_cast<Client*>(*found) : nullptr;
 }
 
 MayTram* ClientController::findMachineByUsername(const string& username) {
@@ -69,28 +68,25 @@ void ClientController::returnMachine(string username) {
 }
 
 int ClientController::validateLogin(string username, string password, int currentHour, User*& loggedInUser) {
-    for (Node<User*>* p = dsTaiKhoan.getHead(); p != nullptr; p = p->next) {
-        if (p->data->getUsername() == username) {
-            if (p->data->getStatus() == 0) return -1;
-            if (p->data->getPassword() != password) return -2; 
+    User** found = userByPhone.search(username);
+    if (found == nullptr) return -1;
 
-            loggedInUser = p->data;
-            bool isAdmin = (p->data->getRoleId() == 1);
-            if (isAdmin) return 1; 
+    User* u = *found;
+    if (u->getStatus() == 0) return -1;
+    if (u->getPassword() != password) return -2;
 
-            if (currentHour < 8 || currentHour >= 22) return -3; 
-            
-            Client* cObj = dynamic_cast<Client*>(p->data);
-            if (cObj != nullptr && cObj->getSoDu() <= 0) return -4; 
+    loggedInUser = u;
+    if (u->getRoleId() == 1) return 1;
 
-            bool isAssigned = false;
-            MayTram* assignedM = findMachineByUsername(username);
-            if (assignedM == nullptr) return -5;
-            if (assignedM->getTrangThai() == 3) assignedM->setTrangThai(1);
-            return 2;
-        }
-    }
-    return -1; 
+    if (currentHour < 8 || currentHour >= 22) return -3;
+
+    Client* cObj = dynamic_cast<Client*>(u);
+    if (cObj != nullptr && cObj->getSoDu() <= 0) return -4;
+
+    MayTram* assignedM = findMachineByUsername(username);
+    if (assignedM == nullptr) return -5;
+    if (assignedM->getTrangThai() == 3) assignedM->setTrangThai(1);
+    return 2;
 }
 
 int ClientController::datMon(string username, DoublyLinkedList<CartItem*>& cart, Queue<Order*>& ordersQueue, string thoiGian, bool useVoucher) {
@@ -106,6 +102,7 @@ int ClientController::datMon(string username, DoublyLinkedList<CartItem*>& cart,
     int vcFlag = useVoucher ? 1 : 0;
     for (Node<CartItem*>* ci = cart.getHead(); ci != nullptr; ci = ci->next) {
         ordersQueue.enqueue(new Order(nextOrderId++, m->getId(), c->getId(), ci->data->getFoodId(), ci->data->getTenMon(), ci->data->getDonGia(), ci->data->getSoLuong(), 0, 0, thoiGian, vcFlag));
+        delete ci->data;
     }
     cart.clear();
     return 1;

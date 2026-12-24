@@ -2,6 +2,7 @@
 #include <fstream>
 #include <sstream>
 #include <iostream>
+#include <iomanip>
 
 void FileManager::loadTaiKhoan(const string& filename, DoublyLinkedList<User*>& dsTaiKhoan) {
     ifstream file(filename);
@@ -26,7 +27,7 @@ void FileManager::saveTaiKhoan(const string& filename, DoublyLinkedList<User*>& 
              << p->data->getRoleId() << " ";
         
         Client* c = dynamic_cast<Client*>(p->data);
-        if (c != nullptr) file << c->getSoDu() << " ";
+        if (c != nullptr) file << fixed << setprecision(2) << c->getSoDu() << " ";
         else file << "0 "; 
         
         file << p->data->getStatus() << "\n";

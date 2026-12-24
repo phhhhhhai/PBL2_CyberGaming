@@ -9,6 +9,7 @@
 #include "DoublyLinkedList.h"
 #include "Queue.h"
 #include "Pricing.h"
+#include "HashTable.h"
 #include <string>
 
 using namespace std;
@@ -17,11 +18,13 @@ class ClientController {
 private:
     DoublyLinkedList<User*>& dsTaiKhoan;
     DoublyLinkedList<MayTram*>& dsMay;
+    HashTable<string, User*>& userByPhone;
     Client* findClientByPhone(const string& username);
     MayTram* findMachineByUsername(const string& username);
 
 public:
-    ClientController(DoublyLinkedList<User*>& users, DoublyLinkedList<MayTram*>& machines);
+    ClientController(DoublyLinkedList<User*>& users, DoublyLinkedList<MayTram*>& machines,
+                     HashTable<string, User*>& phoneIdx);
 
     static double getTickRate(int loaiMay, bool isHappyHour);
     

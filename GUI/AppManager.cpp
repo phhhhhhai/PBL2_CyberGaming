@@ -26,13 +26,40 @@ AppManager::AppManager() {
         fTime.close();
     }
 
-    adminCtrl = new AdminController(dsTaiKhoan, dsDatLich, dsMon, dsMay);
-    clientCtrl = new ClientController(dsTaiKhoan, dsMay);
+    for (Node<User*>* p = dsTaiKhoan.getHead(); p != nullptr; p = p->next) {
+        userByPhone.insertOrUpdate(p->data->getUsername(), p->data);
+        userById.insertOrUpdate(p->data->getId(), p->data);
+    }
+    for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
+        machineById.insertOrUpdate(p->data->getId(), p->data);
+    }
+
+    adminCtrl = new AdminController(dsTaiKhoan, dsDatLich, dsMon, dsMay, userByPhone, userById, machineById);
+    clientCtrl = new ClientController(dsTaiKhoan, dsMay, userByPhone);
 }
 
 AppManager::~AppManager() {
     delete adminCtrl;
     delete clientCtrl;
+
+    for (Node<User*>* p = dsTaiKhoan.getHead(); p != nullptr; p = p->next) {
+        delete p->data;
+    }
+    for (Node<MayTram*>* p = dsMay.getHead(); p != nullptr; p = p->next) {
+        delete p->data;
+    }
+    for (Node<MonAn*>* p = dsMon.getHead(); p != nullptr; p = p->next) {
+        delete p->data;
+    }
+    for (Node<DatLich*>* p = dsDatLich.getHead(); p != nullptr; p = p->next) {
+        delete p->data;
+    }
+    for (Node<CartItem*>* p = cartList.getHead(); p != nullptr; p = p->next) {
+        delete p->data;
+    }
+    while (!ordersQueue.isEmpty()) {
+        delete ordersQueue.dequeue();
+    }
 }
 
 void AppManager::updateTimer() {
