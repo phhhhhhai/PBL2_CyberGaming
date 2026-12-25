@@ -440,8 +440,22 @@ void AppManager::processWorkspace(Vector2 mousePoint, bool isAdmin) {
                             return;
                         }
                         Vector<MonAn*> dsMonActive = adminCtrl->layDanhSachMonHoatDong();
+                        int totalMon = dsMonActive.size();
+                        int maxScroll = (totalMon > RaylibUI::ROWS_PER_PAGE) ? (totalMon - RaylibUI::ROWS_PER_PAGE) : 0;
+                        if (fnbScroll > maxScroll) fnbScroll = maxScroll;
+                        if (fnbScroll < 0) fnbScroll = 0;
+
+                        if (CheckCollisionPointRec(mousePoint, {1775, 240, 35, 35})) {
+                            if (fnbScroll > 0) fnbScroll--;
+                            return;
+                        }
+                        if (CheckCollisionPointRec(mousePoint, {1775, 880, 35, 35})) {
+                            if (fnbScroll < maxScroll) fnbScroll++;
+                            return;
+                        }
+
                         float startY = 250;
-                        for (int i = 0; i < dsMonActive.size(); i++) {
+                        for (int i = fnbScroll; i < totalMon && i < fnbScroll + RaylibUI::ROWS_PER_PAGE; i++) {
                             MonAn* m = dsMonActive[i];
                             if (CheckCollisionPointRec(mousePoint, {1540, startY - 5, 80, 30})) {
                                 selectedFoodId = m->getId();
@@ -457,8 +471,22 @@ void AppManager::processWorkspace(Vector2 mousePoint, bool isAdmin) {
                     }
                     else if (currentTab == 3) {
                         Vector<HoaDonDTO> bills = adminCtrl->getDanhSachHoaDon(ordersQueue);
+                        int totalBills = bills.size();
+                        int maxScroll = (totalBills > RaylibUI::ROWS_PER_PAGE) ? (totalBills - RaylibUI::ROWS_PER_PAGE) : 0;
+                        if (orderScroll > maxScroll) orderScroll = maxScroll;
+                        if (orderScroll < 0) orderScroll = 0;
+
+                        if (CheckCollisionPointRec(mousePoint, {1775, 240, 35, 35})) {
+                            if (orderScroll > 0) orderScroll--;
+                            return;
+                        }
+                        if (CheckCollisionPointRec(mousePoint, {1775, 880, 35, 35})) {
+                            if (orderScroll < maxScroll) orderScroll++;
+                            return;
+                        }
+
                         float startY = 250; float tableX = 160;
-                        for (int i = 0; i < bills.size(); i++) {
+                        for (int i = orderScroll; i < totalBills && i < orderScroll + RaylibUI::ROWS_PER_PAGE; i++) {
                             Rectangle btnStatus = {tableX + 1140, startY - 5, 110, 30};
                             Rectangle btnDetail = {tableX + 1380, startY - 5, 100, 30};
                             Rectangle btnDel = {tableX + 1500, startY - 5, 75, 30};
@@ -493,8 +521,25 @@ void AppManager::processWorkspace(Vector2 mousePoint, bool isAdmin) {
                             popInp4 = ""; popInp5 = ""; popInp6 = ""; popInp7 = "";
                             popMsg = ""; activePopInp = 1;
                         }
+                        int totalBooking = dsDatLich.getSize();
+                        int maxScroll = (totalBooking > RaylibUI::ROWS_PER_PAGE) ? (totalBooking - RaylibUI::ROWS_PER_PAGE) : 0;
+                        if (bookingScroll > maxScroll) bookingScroll = maxScroll;
+                        if (bookingScroll < 0) bookingScroll = 0;
+
+                        if (CheckCollisionPointRec(mousePoint, {1775, 240, 35, 35})) {
+                            if (bookingScroll > 0) bookingScroll--;
+                            return;
+                        }
+                        if (CheckCollisionPointRec(mousePoint, {1775, 880, 35, 35})) {
+                            if (bookingScroll < maxScroll) bookingScroll++;
+                            return;
+                        }
+
                         float startY = 250;
+                        int bIdx = 0;
                         for (Node<DatLich*>* node = dsDatLich.getHead(); node != nullptr; node = node->next) {
+                            if (bIdx < bookingScroll) { bIdx++; continue; }
+                            if (bIdx >= bookingScroll + RaylibUI::ROWS_PER_PAGE) break;
                             DatLich* b = node->data;
                             
                             if (b->getTrangThai() == 0 || b->getTrangThai() == 1) {
@@ -519,6 +564,7 @@ void AppManager::processWorkspace(Vector2 mousePoint, bool isAdmin) {
                                 }
                             }
                             startY += 45;
+                            bIdx++;
                         }   
                     }
                 }
@@ -1029,6 +1075,9 @@ void AppManager::processPopup(Vector2 mousePoint) {
             else if (popupState == 9) {
                 adminCtrl->deleteMonAn(selectedFoodId);
                 FileManager::saveMenu("Data/Menu.txt", dsMon);
+                int totalMon = adminCtrl->layDanhSachMonHoatDong().size();
+                int maxScroll = (totalMon > RaylibUI::ROWS_PER_PAGE) ? (totalMon - RaylibUI::ROWS_PER_PAGE) : 0;
+                if (fnbScroll > maxScroll) fnbScroll = maxScroll;
                 popupState = 0; selectedFoodId = -1;
             }
             else if (popupState == 3) { 
@@ -1186,7 +1235,7 @@ void AppManager::drawScreen(Font appFont, RenderTexture2D target) {
             (popupState == 11 || popupState == 12 || popupState == 23) ? selectedAccountUsername : popInp2, 
             popInp3, popInp4, popInp5, popInp6, popInp7, popMsg, assignScroll, (popupState == 24) ? selectedFoodId : selectedMachine, isHappyHourActive, adminCtrl,
             vDay, vMonth, vYear, vHour, isVoucherApplied, doanhThuMode, selectedDoanhThuMoc, doanhThuScroll, breakdownScroll, 
-            dsMocDoanhThu, dtTongHop, machinePage, accountScroll,
+            dsMocDoanhThu, dtTongHop, machinePage, accountScroll, fnbScroll, orderScroll, bookingScroll,
             cachedTieuDeBXH, cachedTop5, cachedTop5UsedVoucher, cachedUserRank, cachedUserSpend, cachedCanUseVoucher);
     }
     EndTextureMode();

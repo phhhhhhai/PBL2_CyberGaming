@@ -64,6 +64,9 @@ private:
     int assignScroll = 0; 
     int loginScroll = 0;
     int accountScroll = 0;
+    int fnbScroll = 0;
+    int orderScroll = 0;
+    int bookingScroll = 0;
     bool isHappyHourActive = false; 
     bool isVoucherApplied = false;
     float secondCounter;

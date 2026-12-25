@@ -71,7 +71,7 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
     string p1, string p2, string p3, string p4, string p5, string p6, string p7, string pMsg, 
     int assignScroll, int selectedMachine, bool isHappyHourActive, AdminController* adminCtrl,
     int vDay, int vMonth, int vYear, int vHour, bool isVoucherApplied, int doanhThuMode, string selectedDoanhThuMoc, int doanhThuScroll, int breakdownScroll,
-    Vector<PhieuDoanhThu>& dsMoc, DoanhThuTongHop& dt, int machinePage, int accountScroll,
+    Vector<PhieuDoanhThu>& dsMoc, DoanhThuTongHop& dt, int machinePage, int accountScroll, int fnbScroll, int orderScroll, int bookingScroll,
     const string& cachedTieuDeBXH, const Vector<HangXepHang>& cachedTop5,
     const Vector<bool>& cachedTop5UsedVoucher, int cachedUserRank,
     double cachedUserSpend, bool cachedCanUseVoucher)
@@ -230,10 +230,17 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
             DrawTextEx(font, "+ THÊM MÓN", {tableX + 1415, contentY + 30}, 20, 1, BLACK);
 
             Vector<MonAn*> dsMonActive = adminCtrl->layDanhSachMonHoatDong();
+            int totalMon = dsMonActive.size();
+            int maxScroll = (totalMon > ROWS_PER_PAGE) ? (totalMon - ROWS_PER_PAGE) : 0;
+            int safeScroll = fnbScroll;
+            if (safeScroll > maxScroll) safeScroll = maxScroll;
+            if (safeScroll < 0) safeScroll = 0;
+
             float startY = contentY + 150;
-            for (int i = 0; i < dsMonActive.size(); i++) {
+            for (int i = safeScroll; i < totalMon && i < safeScroll + ROWS_PER_PAGE; i++) {
                 MonAn* m = dsMonActive[i];
-                if (i % 2 == 0) DrawRectangle(tableX, startY - 10, 1600, 45, LIGHTGRAY);
+                int rowIdx = i - safeScroll;
+                if (rowIdx % 2 == 0) DrawRectangle(tableX, startY - 10, 1600, 45, LIGHTGRAY);
                 DrawTextEx(font, TextFormat("%d", m->getId()), {tableX + 20, startY}, 22, 1, BLACK);
                 DrawTextEx(font, m->getTenMon().c_str(), {tableX + 150, startY}, 22, 1, BLACK);
                 DrawTextEx(font, TextFormat("%.0f", m->getDonGia()), {tableX + 850, startY}, 22, 1, BLUE);
@@ -242,6 +249,12 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
                 DrawRectangle(tableX + 1480, startY - 5, 80, 30, RED);    DrawTextEx(font, "Xóa", {tableX + 1500, startY}, 20, 1, WHITE);
                 startY += 45;
             }
+
+            float scrollX = 1775;
+            DrawRectangle(scrollX, 240, 35, 35, safeScroll > 0 ? DARKBLUE : GRAY);
+            DrawTextEx(font, "/\\", {scrollX + 7, 248}, 18, 1, WHITE);
+            DrawRectangle(scrollX, 880, 35, 35, safeScroll < maxScroll ? DARKBLUE : GRAY);
+            DrawTextEx(font, "\\/", {scrollX + 7, 888}, 18, 1, WHITE);
         }
         else if (currentTab == 3) {
             DrawTextEx(font, "QUẢN LÝ ĐƠN HÀNG F&B", {100, contentY}, 35, 1, DARKBLUE);
@@ -256,9 +269,16 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
             DrawTextEx(font, "Thao tác", {tableX + 1400, contentY + 95}, 20, 1, WHITE);
             
             Vector<HoaDonDTO> bills = adminCtrl->getDanhSachHoaDon(ordersQueue);
+            int totalBills = bills.size();
+            int maxScroll = (totalBills > ROWS_PER_PAGE) ? (totalBills - ROWS_PER_PAGE) : 0;
+            int safeScroll = orderScroll;
+            if (safeScroll > maxScroll) safeScroll = maxScroll;
+            if (safeScroll < 0) safeScroll = 0;
+
             float startY = contentY + 150;
-            for (int i = 0; i < bills.size(); i++) {
-                if (i % 2 == 0) DrawRectangle(tableX, startY - 10, 1600, 45, LIGHTGRAY);
+            for (int i = safeScroll; i < totalBills && i < safeScroll + ROWS_PER_PAGE; i++) {
+                int rowIdx = i - safeScroll;
+                if (rowIdx % 2 == 0) DrawRectangle(tableX, startY - 10, 1600, 45, LIGHTGRAY);
                 
                 DrawTextEx(font, TextFormat("%d", i + 1), {tableX + 20, startY}, 20, 1, BLACK);
                 DrawTextEx(font, bills[i].thoiGian.c_str(), {tableX + 150, startY}, 20, 1, BLACK);
@@ -301,6 +321,12 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
 
                 startY += 45;
             }
+            float scrollX = 1775;
+            DrawRectangle(scrollX, 240, 35, 35, safeScroll > 0 ? DARKBLUE : GRAY);
+            DrawTextEx(font, "/\\", {scrollX + 7, 248}, 18, 1, WHITE);
+            DrawRectangle(scrollX, 880, 35, 35, safeScroll < maxScroll ? DARKBLUE : GRAY);
+            DrawTextEx(font, "\\/", {scrollX + 7, 888}, 18, 1, WHITE);
+
             if (!pMsg.empty()) DrawTextEx(font, pMsg.c_str(), {160, startY + 20}, 22, 1, RED);
         }
         else if (currentTab == 4) {
@@ -316,13 +342,22 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
             DrawTextEx(font, "Thời lượng", {tableX + 900, contentY + 95}, 20, 1, WHITE);
             DrawTextEx(font, "Trạng thái", {tableX + 1150, contentY + 95}, 20, 1, WHITE);
 
+            int totalBooking = dsDatLich.getSize();
+            int maxScroll = (totalBooking > ROWS_PER_PAGE) ? (totalBooking - ROWS_PER_PAGE) : 0;
+            int safeScroll = bookingScroll;
+            if (safeScroll > maxScroll) safeScroll = maxScroll;
+            if (safeScroll < 0) safeScroll = 0;
+
             float startY = contentY + 150;
-            int i = 0;
+            int idx = 0;
 
             for (Node<DatLich*>* p = dsDatLich.getHead(); p != nullptr; p = p->next) {
+                if (idx < safeScroll) { idx++; continue; }
+                if (idx >= safeScroll + ROWS_PER_PAGE) break;
                 DatLich* b = p->data; 
+                int rowIdx = idx - safeScroll;
                 
-                if (i % 2 == 0) DrawRectangle(tableX, startY - 10, 1600, 45, LIGHTGRAY);
+                if (rowIdx % 2 == 0) DrawRectangle(tableX, startY - 10, 1600, 45, LIGHTGRAY);
                 DrawTextEx(font, TextFormat("%d", b->getId()), {tableX + 20, startY}, 20, 1, BLACK);
                 DrawTextEx(font, TextFormat("STR %d", b->getIdMay()), {tableX + 100, startY}, 20, 1, DARKBLUE);
                 
@@ -356,8 +391,14 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
                 else DrawTextEx(font, "Đã xong", {tableX + 1150, startY}, 20, 1, GREEN);
                 
                 startY += 45;
-                i++;
+                idx++;
             }
+
+            float scrollX = 1775;
+            DrawRectangle(scrollX, 240, 35, 35, safeScroll > 0 ? DARKBLUE : GRAY);
+            DrawTextEx(font, "/\\", {scrollX + 7, 248}, 18, 1, WHITE);
+            DrawRectangle(scrollX, 880, 35, 35, safeScroll < maxScroll ? DARKBLUE : GRAY);
+            DrawTextEx(font, "\\/", {scrollX + 7, 888}, 18, 1, WHITE);
         }
         else if (currentTab == 5) {
             DrawTextEx(font, cachedTieuDeBXH.c_str(), {tableX, contentY + 20}, 32, 1, DARKBLUE);
