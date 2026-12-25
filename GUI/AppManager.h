@@ -87,6 +87,17 @@ private:
     Vector<PhieuDoanhThu> dsMocDoanhThu;
     DoanhThuTongHop dtTongHop;
 
+    string cachedTieuDeBXH = "";
+    Vector<HangXepHang> cachedTop5;
+    Vector<bool> cachedTop5UsedVoucher;
+    int cachedUserRank = -1;
+    double cachedUserSpend = 0;
+    bool cachedCanUseVoucher = false;
+    int lastCacheDay = -1;
+    int lastCacheHour = -1;
+
+    void refreshBXHCache();
+
 public:
     AppManager();
     ~AppManager();

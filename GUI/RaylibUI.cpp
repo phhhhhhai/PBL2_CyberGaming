@@ -71,7 +71,10 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
     string p1, string p2, string p3, string p4, string p5, string p6, string p7, string pMsg, 
     int assignScroll, int selectedMachine, bool isHappyHourActive, AdminController* adminCtrl,
     int vDay, int vMonth, int vYear, int vHour, bool isVoucherApplied, int doanhThuMode, string selectedDoanhThuMoc, int doanhThuScroll, int breakdownScroll,
-    Vector<PhieuDoanhThu>& dsMoc, DoanhThuTongHop& dt, int machinePage, int accountScroll) 
+    Vector<PhieuDoanhThu>& dsMoc, DoanhThuTongHop& dt, int machinePage, int accountScroll,
+    const string& cachedTieuDeBXH, const Vector<HangXepHang>& cachedTop5,
+    const Vector<bool>& cachedTop5UsedVoucher, int cachedUserRank,
+    double cachedUserSpend, bool cachedCanUseVoucher)
 {
     DrawRectangle(0, 0, 1920, 50, DARKGRAY); 
     
@@ -357,7 +360,7 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
             }
         }
         else if (currentTab == 5) {
-            string tieuDe = adminCtrl->layTieuDeBXH(vDay, vMonth, vYear, vHour);
+            DrawTextEx(font, cachedTieuDeBXH.c_str(), {tableX, contentY + 20}, 32, 1, DARKBLUE);
             DrawRectangle(tableX, contentY + 80, 1600, 50, DARKBLUE);
             DrawTextEx(font, "Hạng", {tableX + 30, contentY + 95}, 22, 1, WHITE);
             DrawTextEx(font, "ID Khách", {tableX + 200, contentY + 95}, 22, 1, WHITE);
@@ -365,19 +368,18 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
             DrawTextEx(font, "Tổng chi tiêu tuần (VNĐ)", {tableX + 800, contentY + 95}, 22, 1, WHITE);
             DrawTextEx(font, "Phần quà & Trạng thái Voucher", {tableX + 1200, contentY + 95}, 22, 1, WHITE);
 
-            Vector<HangXepHang> top5 = adminCtrl->layTop5BXH(vDay, vMonth, vYear, vHour);
             float startY = contentY + 150;
-            if (top5.size() == 0) {
+            if (cachedTop5.size() == 0) {
                 DrawTextEx(font, "Chưa có dữ liệu giao dịch tổng kết cho tuần này.", {tableX, startY}, 24, 1, GRAY);
             } else {
-                for (int i = 0; i < top5.size(); i++) {
+                for (int i = 0; i < cachedTop5.size(); i++) {
                     if (i % 2 == 0) DrawRectangle(tableX, startY - 10, 1600, 45, LIGHTGRAY);
-                    DrawTextEx(font, TextFormat("TOP %d", top5[i].getHang()), {tableX + 30, startY}, 22, 1, (i == 0) ? RED : DARKBLUE);
-                    DrawTextEx(font, TextFormat("%d", top5[i].getUserId()), {tableX + 220, startY}, 22, 1, BLACK);
-                    DrawTextEx(font, top5[i].getSoDienThoai().c_str(), {tableX + 420, startY}, 22, 1, BLACK);
-                    DrawTextEx(font, TextFormat("%.0f VNĐ", top5[i].getTongDoanhThu()), {tableX + 800, startY}, 22, 1, BLUE);
+                    DrawTextEx(font, TextFormat("TOP %d", cachedTop5[i].getHang()), {tableX + 30, startY}, 22, 1, (i == 0) ? RED : DARKBLUE);
+                    DrawTextEx(font, TextFormat("%d", cachedTop5[i].getUserId()), {tableX + 220, startY}, 22, 1, BLACK);
+                    DrawTextEx(font, cachedTop5[i].getSoDienThoai().c_str(), {tableX + 420, startY}, 22, 1, BLACK);
+                    DrawTextEx(font, TextFormat("%.0f VNĐ", cachedTop5[i].getTongDoanhThu()), {tableX + 800, startY}, 22, 1, BLUE);
 
-                    bool daDung = adminCtrl->daDungVoucherTrongTuan(top5[i].getUserId(), ordersQueue, vDay, vMonth, vYear, vHour);
+                    bool daDung = (i < cachedTop5UsedVoucher.size()) ? cachedTop5UsedVoucher[i] : false;
                     string ttVoucher = daDung ? "Voucher 10% (Đã sử dụng)" : "Voucher 10% (Còn hiệu lực)";
                     DrawTextEx(font, ttVoucher.c_str(), {tableX + 1200, startY}, 22, 1, daDung ? ORANGE : DARKGREEN);
                     startY += 50;
@@ -499,8 +501,7 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
             DrawRectangle(100, 300, 400, 80, RED);     DrawTextEx(font, "TRẢ MÁY", {240, 325}, 28, 1, WHITE);
         }
         else if (currentTab == 3) {
-            string tieuDe = adminCtrl->layTieuDeBXH(vDay, vMonth, vYear, vHour);
-            DrawTextEx(font, tieuDe.c_str(), {100, contentY + 110}, 32, 1, DARKBLUE);
+            DrawTextEx(font, cachedTieuDeBXH.c_str(), {100, contentY + 110}, 32, 1, DARKBLUE);
 
             DrawRectangle(100, contentY + 170, 1400, 50, DARKBLUE);
             DrawTextEx(font, "Hạng", {130, contentY + 185}, 22, 1, WHITE);
@@ -508,34 +509,31 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
             DrawTextEx(font, "Tổng chi tiêu tuần (VNĐ)", {780, contentY + 185}, 22, 1, WHITE);
             DrawTextEx(font, "Phần quà tuần", {1180, contentY + 185}, 22, 1, WHITE);
 
-            Vector<HangXepHang> top5 = adminCtrl->layTop5BXH(vDay, vMonth, vYear, vHour);
             float startY = contentY + 235;
             bool currentInTop5 = false;
 
-            if (top5.size() == 0) {
+            if (cachedTop5.size() == 0) {
                 DrawTextEx(font, "Chưa có dữ liệu bảng xếp hạng cho tuần này.", {100, startY}, 24, 1, GRAY);
             } else {
-                for (int i = 0; i < top5.size(); i++) {
-                    bool laChinhMinh = (top5[i].getUserId() == currentUser->getId());
+                for (int i = 0; i < cachedTop5.size(); i++) {
+                    bool laChinhMinh = (cachedTop5[i].getUserId() == currentUser->getId());
                     if (laChinhMinh) currentInTop5 = true;
 
                     DrawRectangle(100, startY - 10, 1400, 45, laChinhMinh ? SKYBLUE : ((i % 2 == 0) ? LIGHTGRAY : RAYWHITE));
-                    DrawTextEx(font, TextFormat("TOP %d", top5[i].getHang()), {130, startY}, 22, 1, (i == 0) ? RED : DARKBLUE);
+                    DrawTextEx(font, TextFormat("TOP %d", cachedTop5[i].getHang()), {130, startY}, 22, 1, (i == 0) ? RED : DARKBLUE);
 
-                    string sdtHienThi = adminCtrl->dinhDangSDT(top5[i].getSoDienThoai(), laChinhMinh);
+                    string sdtHienThi = adminCtrl->dinhDangSDT(cachedTop5[i].getSoDienThoai(), laChinhMinh);
                     DrawTextEx(font, sdtHienThi.c_str(), {350, startY}, 22, 1, BLACK);
-                    DrawTextEx(font, TextFormat("%.0f VNĐ", top5[i].getTongDoanhThu()), {780, startY}, 22, 1, BLUE);
+                    DrawTextEx(font, TextFormat("%.0f VNĐ", cachedTop5[i].getTongDoanhThu()), {780, startY}, 22, 1, BLUE);
                     DrawTextEx(font, "Voucher giảm 10% F&B", {1180, startY}, 22, 1, DARKGREEN);
                     startY += 50;
                 }
             }
 
             if (!currentInTop5) {
-                double dtCuaKhach = 0;
-                int hangHienTai = adminCtrl->layHangHienTaiCuaKhach(currentUser->getId(), vDay, vMonth, vYear, vHour, dtCuaKhach);
                 string dongChuNho = "";
-                if (hangHienTai != -1) {
-                    dongChuNho = TextFormat("Top hiện tại của bạn: Hạng %d (Chi tiêu tuần: %.0f VNĐ)", hangHienTai, dtCuaKhach);
+                if (cachedUserRank != -1) {
+                    dongChuNho = TextFormat("Top hiện tại của bạn: Hạng %d (Chi tiêu tuần: %.0f VNĐ)", cachedUserRank, cachedUserSpend);
                 } else {
                     dongChuNho = "Top hiện tại của bạn: Chưa có hạng do chưa có giao dịch trong tuần";
                 }
@@ -767,7 +765,7 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
                 cIdx++;
             }
 
-            bool canUseVoucher = adminCtrl->coTheDungVoucher(currentUser->getId(), ordersQueue, vDay, vMonth, vYear, vHour);
+            bool canUseVoucher = cachedCanUseVoucher;
 
             if (canUseVoucher && isVoucherApplied && cartList.getSize() > 0) {
                 GiaHoaDon* boTinh = new GiaHoaDonVoucher10();

@@ -865,18 +865,6 @@ int AdminController::layHangHienTaiCuaKhach(int userId, int vDay, int vMonth, in
     return layHangTuDanhSach(userId, dsChiTieu, doanhThuTuan);
 }
 
-int AdminController::layHangHienTaiCuaKhach(int userId, int vDay, int vMonth, int vYear, int vHour, double& doanhThuTuan) {
-    doanhThuTuan = 0;
-    Vector<HangXepHang> tatCa = thongKeXepHangTuan(vDay, vMonth, vYear, vHour);
-    for (int i = 0; i < tatCa.size(); i++) {
-        if (tatCa[i].getUserId() == userId) {
-            doanhThuTuan = tatCa[i].getTongDoanhThu();
-            return tatCa[i].getHang();
-        }
-    }
-    return -1;
-}
-
 string AdminController::dinhDangSDT(const string& phone, bool hienDayDu) const {
     if (hienDayDu) return phone;
     if (phone.length() >= 7) {
