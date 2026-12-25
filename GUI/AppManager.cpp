@@ -36,6 +36,50 @@ AppManager::AppManager() {
 
     adminCtrl = new AdminController(dsTaiKhoan, dsDatLich, dsMon, dsMay, userByPhone, userById, machineById);
     clientCtrl = new ClientController(dsTaiKhoan, dsMay, userByPhone);
+    refreshBXHCache();
+}
+
+void AppManager::refreshBXHCache() {
+    cachedTieuDeBXH = adminCtrl->layTieuDeBXH(vDay, vMonth, vYear, vHour);
+    Vector<HangXepHang> dsChiTieu = adminCtrl->tinhChiTieuTuan(vDay, vMonth, vYear, vHour);
+    cachedTop5 = adminCtrl->layTop5TuDanhSach(dsChiTieu);
+
+    cachedTop5UsedVoucher.clear();
+    for (int i = 0; i < cachedTop5.size(); i++) {
+        bool daDung = adminCtrl->daDungVoucherTrongTuan(cachedTop5[i].getUserId(), ordersQueue, vDay, vMonth, vYear, vHour);
+        cachedTop5UsedVoucher.push_back(daDung);
+    }
+
+    cachedUserRank = -1;
+    cachedUserSpend = 0;
+    cachedCanUseVoucher = false;
+
+    if (currentUser != nullptr && currentUser->getRoleId() == 2) {
+        int uId = currentUser->getId();
+        cachedUserRank = adminCtrl->layHangTuDanhSach(uId, dsChiTieu, cachedUserSpend);
+
+        bool inTop5 = false;
+        bool daDung = false;
+        for (int i = 0; i < cachedTop5.size(); i++) {
+            if (cachedTop5[i].getUserId() == uId) {
+                inTop5 = true;
+                daDung = cachedTop5UsedVoucher[i];
+                break;
+            }
+        }
+        if (inTop5 && !daDung) {
+            int startDays = -1, endDays = -1, tuan = 0, thang = 0;
+            adminCtrl->layKhoangTuanTongKet(vDay, vMonth, vYear, vHour, startDays, endDays, tuan, thang);
+            if (startDays != -1) {
+                int ngayHienTai = adminCtrl->tinhTongSoNgay(vDay, vMonth, vYear);
+                Voucher vc(uId, 0.1, endDays, endDays + 7, daDung);
+                cachedCanUseVoucher = vc.conHieuLuc(ngayHienTai);
+            }
+        }
+    }
+
+    lastCacheDay = vDay;
+    lastCacheHour = vHour;
 }
 
 AppManager::~AppManager() {
@@ -74,6 +118,9 @@ void AppManager::updateTimer() {
                 appState = 0; 
                 currentUser = nullptr; 
                 loginMessage = "Tài khoản bị đăng xuất (Hết tiền/Hết giờ/Đóng cửa)!";
+            }
+            if (vDay != lastCacheDay || (lastCacheHour < 22 && vHour >= 22)) {
+                refreshBXHCache();
             }
         }
     }
@@ -126,6 +173,7 @@ void AppManager::processLogin(Vector2 mousePoint) {
                 currentTab = 0; 
                 popupState = 0;
                 loginMessage = ""; 
+                refreshBXHCache();
             } 
             else if (res == -2) loginMessage = "Sai mật khẩu!";
             else if (res == -3) loginMessage = "Hết giờ hoạt động (22:00 - 08:00)!";
@@ -242,7 +290,7 @@ void AppManager::processWorkspace(Vector2 mousePoint, bool isAdmin) {
                     else if (CheckCollisionPointRec(mousePoint, tabFnB)) currentTab = 2;
                     else if (CheckCollisionPointRec(mousePoint, tabOrder)) currentTab = 3;
                     else if (CheckCollisionPointRec(mousePoint, tabBooking)) currentTab = 4;
-                    else if (CheckCollisionPointRec(mousePoint, tabXepHang)) currentTab = 5;
+                    else if (CheckCollisionPointRec(mousePoint, tabXepHang)) { currentTab = 5; refreshBXHCache(); }
                     else if (CheckCollisionPointRec(mousePoint, tabDoanhThu)) {
                         if (currentTab != 6) {
                             currentTab = 6;
@@ -431,7 +479,7 @@ void AppManager::processWorkspace(Vector2 mousePoint, bool isAdmin) {
                                 int res = adminCtrl->deleteBill(ordersQueue, bills[i].userId, bills[i].thoiGian);
                                 if (res == -1) popMsg = "Bill đã thanh toán, không thể xóa!";
                                 else if (res == -2) popMsg = "Bill đã được giao, không thể xóa!";
-                                else FileManager::saveOrders("Data/Orders.txt", ordersQueue);
+                                else { FileManager::saveOrders("Data/Orders.txt", ordersQueue); refreshBXHCache(); }
                                 break;
                             }
                             startY += 45;
@@ -483,13 +531,14 @@ void AppManager::processWorkspace(Vector2 mousePoint, bool isAdmin) {
                 if (CheckCollisionPointRec(mousePoint, tabTongQuan)) currentTab = 0;
                 else if (CheckCollisionPointRec(mousePoint, tabFnB)) currentTab = 1;
                 else if (CheckCollisionPointRec(mousePoint, tabCaiDat)) currentTab = 2;
-                else if (CheckCollisionPointRec(mousePoint, tabBXHClient)) currentTab = 3;
+                else if (CheckCollisionPointRec(mousePoint, tabBXHClient)) { currentTab = 3; refreshBXHCache(); }
 
                 if (currentTab == 1) {
                     Rectangle btnMenuClient = {100, 200, 400, 80}; 
                     Rectangle btnMonDaGoi = {550, 200, 400, 80}; 
                     if (CheckCollisionPointRec(mousePoint, btnMenuClient)) {
                         popupState = 20; popMsg = ""; soLuongCartItem = 0; isVoucherApplied = false;
+                        refreshBXHCache();
                     } else if (CheckCollisionPointRec(mousePoint, btnMonDaGoi)) {
                         popupState = 21; selectedBillTime = ""; 
                     }
@@ -566,7 +615,7 @@ void AppManager::processPopup(Vector2 mousePoint) {
                 rightY += 45;
             }
 
-            bool canUseVoucher = adminCtrl->coTheDungVoucher(currentUser->getId(), ordersQueue, vDay, vMonth, vYear, vHour);
+            bool canUseVoucher = cachedCanUseVoucher;
             if (!canUseVoucher) isVoucherApplied = false;
 
             if (canUseVoucher && !isVoucherApplied && cartList.getSize() > 0) {
@@ -585,6 +634,7 @@ void AppManager::processPopup(Vector2 mousePoint) {
                     isVoucherApplied = false;
                     popMsg = "Dat mon thanh cong! Yeu cau da gui toi Admin.";
                     FileManager::saveOrders("Data/Orders.txt", ordersQueue);
+                    refreshBXHCache();
                 } else popMsg = "Loi: Khong the dat mon!";
             }
 
@@ -685,6 +735,9 @@ void AppManager::processPopup(Vector2 mousePoint) {
                 if (currentUser != nullptr && kickedUsers.contains(currentUser->getUsername())) {
                     appState = 0; currentUser = nullptr; loginMessage = "Tài khoản bị đăng xuất!";
                 }
+                if (vDay != lastCacheDay || (lastCacheHour < 22 && vHour >= 22)) {
+                    refreshBXHCache();
+                }
             }
             if (CheckCollisionPointRec(mousePoint, {880, 520, 150, 45})) popupState = 0; 
         }
@@ -765,6 +818,7 @@ void AppManager::processPopup(Vector2 mousePoint) {
                 string thoiGianLog = TextFormat("%04d%02d%02d_%02d%02d", vYear, vMonth, vDay, vHour, vMinute);
                 adminCtrl->thanhToanBill(ordersQueue, dsMon, tId, selectedBillTime, thoiGianLog);
                 FileManager::saveOrders("Data/Orders.txt", ordersQueue);
+                refreshBXHCache();
             }
             else {
                 int tId = adminCtrl->getUserIdByUsername(selectedAccountUsername);
@@ -786,7 +840,7 @@ void AppManager::processPopup(Vector2 mousePoint) {
                             int res = adminCtrl->deleteOrder(ordersQueue, o->data->getId());
                             if (res == -1) popMsg = "Món đã thanh toán, không thể xóa!";
                             else if (res == -2) popMsg = "Món đã giao, không thể xóa!";
-                            else FileManager::saveOrders("Data/Orders.txt", ordersQueue);
+                            else { FileManager::saveOrders("Data/Orders.txt", ordersQueue); refreshBXHCache(); }
                             break;
                         }
                         cY += 45;
@@ -838,6 +892,7 @@ void AppManager::processPopup(Vector2 mousePoint) {
                 
                 if (res == 1) {
                     FileManager::saveTaiKhoan("Data/TaiKhoan.txt", dsTaiKhoan); FileManager::saveBookings("Data/Booking.txt", dsDatLich);
+                    refreshBXHCache();
                     popupState = 0; selectedBookingId = -1;
                 }
                 else if (res == -4) popMsg = "Chi duoc dat may thuoc loai Stream (STR)!";
@@ -865,6 +920,7 @@ void AppManager::processPopup(Vector2 mousePoint) {
                 int res = adminCtrl->restoreTaiKhoan(popInp1, popInp2);
                 if (res == 1) {
                     FileManager::saveTaiKhoan("Data/TaiKhoan.txt", dsTaiKhoan);
+                    refreshBXHCache();
                     popInp1 = "";
                     popInp2 = "";
                     popMsg = "Đã khôi phục tài khoản thành công!";
@@ -902,6 +958,7 @@ void AppManager::processPopup(Vector2 mousePoint) {
                 int res = adminCtrl->addTaiKhoan(popInp1, popInp2, soDuGoc, thoiGianLog);
                 if (res == 1) {
                     FileManager::saveTaiKhoan("Data/TaiKhoan.txt", dsTaiKhoan);
+                    refreshBXHCache();
                     popupState = 0;
                 }
                 else if (res == 0) popMsg = "Tài khoản đã tồn tại (hoặc đã bị xóa)";
@@ -924,6 +981,7 @@ void AppManager::processPopup(Vector2 mousePoint) {
                 else {
                     adminCtrl->updatePassword(selectedAccountUsername, popInp1);
                     FileManager::saveTaiKhoan("Data/TaiKhoan.txt", dsTaiKhoan);
+                    if (napThem > 0) refreshBXHCache();
                     popupState = 0; 
                     popMsg = ""; 
                     selectedAccountUsername = "";
@@ -936,6 +994,7 @@ void AppManager::processPopup(Vector2 mousePoint) {
                     FileManager::saveGrid("Data/MayTram.txt", dsMay);
                     FileManager::saveTaiKhoan("Data/TaiKhoan.txt", dsTaiKhoan);
                     FileManager::saveOrders("Data/Orders.txt", ordersQueue); 
+                    refreshBXHCache();
                     int totalAcc = adminCtrl->layDanhSachTaiKhoanHoatDong().size();
                     int maxScroll = (totalAcc > RaylibUI::ACCOUNTS_PER_PAGE) ? (totalAcc - RaylibUI::ACCOUNTS_PER_PAGE) : 0;
                     if (accountScroll > maxScroll) accountScroll = maxScroll;
@@ -1127,7 +1186,8 @@ void AppManager::drawScreen(Font appFont, RenderTexture2D target) {
             (popupState == 11 || popupState == 12 || popupState == 23) ? selectedAccountUsername : popInp2, 
             popInp3, popInp4, popInp5, popInp6, popInp7, popMsg, assignScroll, (popupState == 24) ? selectedFoodId : selectedMachine, isHappyHourActive, adminCtrl,
             vDay, vMonth, vYear, vHour, isVoucherApplied, doanhThuMode, selectedDoanhThuMoc, doanhThuScroll, breakdownScroll, 
-            dsMocDoanhThu, dtTongHop, machinePage, accountScroll);
+            dsMocDoanhThu, dtTongHop, machinePage, accountScroll,
+            cachedTieuDeBXH, cachedTop5, cachedTop5UsedVoucher, cachedUserRank, cachedUserSpend, cachedCanUseVoucher);
     }
     EndTextureMode();
 

@@ -38,7 +38,10 @@ public:
         string p1, string p2, string p3, string p4, string p5, string p6, string p7, string pMsg,
         int assignScroll, int selectedMachine, bool isHappyHourActive, AdminController* adminCtrl,
         int vDay, int vMonth, int vYear, int vHour, bool isVoucherApplied, int doanhThuMode, string selectedDoanhThuMoc, int doanhThuScroll, int breakdownScroll,
-        Vector<PhieuDoanhThu>& dsMoc, DoanhThuTongHop& dt, int machinePage, int accountScroll);
+        Vector<PhieuDoanhThu>& dsMoc, DoanhThuTongHop& dt, int machinePage, int accountScroll,
+        const string& cachedTieuDeBXH, const Vector<HangXepHang>& cachedTop5,
+        const Vector<bool>& cachedTop5UsedVoucher, int cachedUserRank,
+        double cachedUserSpend, bool cachedCanUseVoucher);
     static void drawGrid2D(Font font, Vector<MayTram*>& dsMayHoatDong, int offsetX, int offsetY, int machinePage);
 
     static void drawOrderManagement(Font font, Order dsOrders[], int soLuongOrder, float contentY);

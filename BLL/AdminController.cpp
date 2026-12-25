@@ -754,40 +754,14 @@ string AdminController::layTieuDeBXH(int vDay, int vMonth, int vYear, int vHour)
     return "BẢNG XẾP HẠNG TUẦN " + to_string(tuan) + " THÁNG " + to_string(thang);
 }
 
-static void quickSortBXH(Vector<HangXepHang>& arr, int low, int high) {
-    if (low < high) {
-        HangXepHang pivot = arr[high];
-        int i = (low - 1);
-        for (int j = low; j <= high - 1; j++) {
-            bool swapNeeded = false;
-            if (arr[j].getTongDoanhThu() > pivot.getTongDoanhThu()) {
-                swapNeeded = true;
-            } 
-            else if (arr[j].getTongDoanhThu() == pivot.getTongDoanhThu()) {
-                if (arr[j].getMocDatCuoi() < pivot.getMocDatCuoi()) {
-                    swapNeeded = true;
-                }
-            }
-            
-            if (swapNeeded) {
-                i++;
-                HangXepHang temp = arr[i];
-                arr[i] = arr[j];
-                arr[j] = temp;
-            }
-        }
-        HangXepHang temp = arr[i + 1];
-        arr[i + 1] = arr[high];
-        arr[high] = temp;
-        
-        int pi = i + 1;
-        
-        quickSortBXH(arr, low, pi - 1);
-        quickSortBXH(arr, pi + 1, high);
+static bool soSanhHang(const HangXepHang& a, const HangXepHang& b) {
+    if (a.getTongDoanhThu() != b.getTongDoanhThu()) {
+        return a.getTongDoanhThu() > b.getTongDoanhThu();
     }
+    return a.getMocDatCuoi() < b.getMocDatCuoi();
 }
 
-Vector<HangXepHang> AdminController::thongKeXepHangTuan(int vDay, int vMonth, int vYear, int vHour) {
+Vector<HangXepHang> AdminController::tinhChiTieuTuan(int vDay, int vMonth, int vYear, int vHour) {
     Vector<HangXepHang> danhSach;
     int startDays = -1, endDays = -1, tuan = 0, thang = 0;
     layKhoangTuanTongKet(vDay, vMonth, vYear, vHour, startDays, endDays, tuan, thang);
@@ -796,66 +770,99 @@ Vector<HangXepHang> AdminController::thongKeXepHangTuan(int vDay, int vMonth, in
     Vector<GiaoDichDoanhThu> dsLog;
     FileManager::loadDoanhThu("Data/DoanhThu.txt", dsLog);
 
-    for (Node<User*>* p = dsTaiKhoan.getHead(); p != nullptr; p = p->next) {
-        if (p->data->getRoleId() == 2 && p->data->getStatus() == 1) {
-            int uId = p->data->getId();
-            double tong = 0;
-            int mocCuoi = -1;
+    HashTable<int, HangXepHang> spendMap(101);
+    for (int i = 0; i < dsLog.size(); i++) {
+        if (dsLog[i].getThanhTien() <= 0) continue;
+        string tg = dsLog[i].getThoiGian();
+        if (tg.length() < 8) continue;
 
-            for (int i = 0; i < dsLog.size(); i++) {
-                if (dsLog[i].getUserId() == uId && dsLog[i].getThanhTien() > 0) {
-                    string tg = dsLog[i].getThoiGian();
-                    if (tg.length() >= 8) {
-                        try {
-                            int ly = stoi(tg.substr(0, 4));
-                            int lm = stoi(tg.substr(4, 2));
-                            int ld = stoi(tg.substr(6, 2));
-                            int logDays = tinhTongSoNgay(ld, lm, ly);
-                            if (logDays >= startDays && logDays <= endDays) {
-                                tong += dsLog[i].getThanhTien();
-                                mocCuoi = dsLog[i].getThuTuLog();
-                            }
-                        } catch (...) {}
-                    }
+        try {
+            int ly = stoi(tg.substr(0, 4));
+            int lm = stoi(tg.substr(4, 2));
+            int ld = stoi(tg.substr(6, 2));
+            int logDays = tinhTongSoNgay(ld, lm, ly);
+            if (logDays >= startDays && logDays <= endDays) {
+                int uId = dsLog[i].getUserId();
+                User** uPtr = userById.search(uId);
+                if (uPtr == nullptr || (*uPtr)->getRoleId() != 2 || (*uPtr)->getStatus() != 1) {
+                    continue;
+                }
+
+                HangXepHang* existing = spendMap.search(uId);
+                if (existing == nullptr) {
+                    spendMap.insertOrUpdate(uId, HangXepHang(0, uId, (*uPtr)->getUsername(), dsLog[i].getThanhTien(), dsLog[i].getThuTuLog()));
+                } else {
+                    existing->setTongDoanhThu(existing->getTongDoanhThu() + dsLog[i].getThanhTien());
+                    existing->setMocDatCuoi(dsLog[i].getThuTuLog());
                 }
             }
-
-            if (tong > 0) {
-                danhSach.push_back(HangXepHang(0, uId, p->data->getUsername(), tong, mocCuoi));
-            }
-        }
+        } catch (...) {}
     }
 
-    if (danhSach.size() > 1) {
-        quickSortBXH(danhSach, 0, danhSach.size() - 1);
-    }
-
-    for (int i = 0; i < danhSach.size(); i++) {
-        danhSach[i].setHang(i + 1);
-    }
-
+    spendMap.getAllValues(danhSach);
     return danhSach;
 }
 
-Vector<HangXepHang> AdminController::layTop5BXH(int vDay, int vMonth, int vYear, int vHour) {
-    Vector<HangXepHang> tatCa = thongKeXepHangTuan(vDay, vMonth, vYear, vHour);
+Vector<HangXepHang> AdminController::layTop5TuDanhSach(const Vector<HangXepHang>& dsChiTieu) const {
     Vector<HangXepHang> top5;
-    for (int i = 0; i < tatCa.size() && i < 5; i++) {
-        top5.push_back(tatCa[i]);
+    MaxHeap<HangXepHang> heap(soSanhHang);
+    heap.buildHeap(dsChiTieu);
+
+    int rank = 1;
+    while (!heap.isEmpty() && top5.size() < 5) {
+        HangXepHang item = heap.extractMax();
+        item.setHang(rank++);
+        top5.push_back(item);
     }
     return top5;
 }
 
-int AdminController::layHangHienTaiCuaKhach(int userId, int vDay, int vMonth, int vYear, int vHour, double& doanhThuTuan) {
+int AdminController::layHangTuDanhSach(int userId, const Vector<HangXepHang>& dsChiTieu, double& doanhThuTuan) const {
     doanhThuTuan = 0;
-    Vector<HangXepHang> tatCa = thongKeXepHangTuan(vDay, vMonth, vYear, vHour);
-    for (int i = 0; i < tatCa.size(); i++) {
-        if (tatCa[i].getUserId() == userId) {
-            doanhThuTuan = tatCa[i].getTongDoanhThu();
-            return tatCa[i].getHang();
+    int targetIdx = -1;
+    for (int i = 0; i < dsChiTieu.size(); i++) {
+        if (dsChiTieu[i].getUserId() == userId) {
+            targetIdx = i;
+            break;
         }
     }
-    return -1;
+    if (targetIdx == -1) return -1;
+
+    const HangXepHang& current = dsChiTieu[targetIdx];
+    doanhThuTuan = current.getTongDoanhThu();
+
+    int countHigher = 0;
+    for (int i = 0; i < dsChiTieu.size(); i++) {
+        if (i != targetIdx && soSanhHang(dsChiTieu[i], current)) {
+            countHigher++;
+        }
+    }
+    return countHigher + 1;
+}
+
+Vector<HangXepHang> AdminController::thongKeXepHangTuan(int vDay, int vMonth, int vYear, int vHour) {
+    Vector<HangXepHang> dsChiTieu = tinhChiTieuTuan(vDay, vMonth, vYear, vHour);
+    MaxHeap<HangXepHang> heap(soSanhHang);
+    heap.buildHeap(dsChiTieu);
+
+    Vector<HangXepHang> kq;
+    int rank = 1;
+    while (!heap.isEmpty()) {
+        HangXepHang item = heap.extractMax();
+        item.setHang(rank++);
+        kq.push_back(item);
+    }
+    return kq;
+}
+
+Vector<HangXepHang> AdminController::layTop5BXH(int vDay, int vMonth, int vYear, int vHour) {
+    Vector<HangXepHang> dsChiTieu = tinhChiTieuTuan(vDay, vMonth, vYear, vHour);
+    return layTop5TuDanhSach(dsChiTieu);
+}
+
+int AdminController::layHangHienTaiCuaKhach(int userId, int vDay, int vMonth, int vYear, int vHour, double& doanhThuTuan) {
+    Vector<HangXepHang> dsChiTieu = tinhChiTieuTuan(vDay, vMonth, vYear, vHour);
+    return layHangTuDanhSach(userId, dsChiTieu, doanhThuTuan);
 }
 
 string AdminController::dinhDangSDT(const string& phone, bool hienDayDu) const {
