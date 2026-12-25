@@ -213,7 +213,10 @@ bool AdminController::deleteTaiKhoan(string username, Queue<Order*>& ordersQueue
         u->setStatus(0); 
 
         MayTram* m = findMachineByUsername(username);
-        if (m) m->freeMachine();
+        if (m) {
+            m->freeMachine();
+            m->setTrangThai(2);
+        }
 
         Node<DatLich*>* bNode = dsDatLich.getHead();
         while (bNode != nullptr) {
