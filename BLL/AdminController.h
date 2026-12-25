@@ -15,6 +15,7 @@
 #include "../BLL/Pricing.h"
 #include "../BLL/AVLTree.h"
 #include "../BLL/HashTable.h"
+#include "../BLL/MaxHeap.h"
 #include <string>
 
 using namespace std;
@@ -121,6 +122,9 @@ public:
     int tinhTongSoNgay(int d, int m, int y) const;
     void layKhoangTuanTongKet(int vDay, int vMonth, int vYear, int vHour, int& startDays, int& endDays, int& tuanTrongThang, int& thangHienThi) const;
     string layTieuDeBXH(int vDay, int vMonth, int vYear, int vHour) const;
+    Vector<HangXepHang> tinhChiTieuTuan(int vDay, int vMonth, int vYear, int vHour);
+    Vector<HangXepHang> layTop5TuDanhSach(const Vector<HangXepHang>& dsChiTieu) const;
+    int layHangTuDanhSach(int userId, const Vector<HangXepHang>& dsChiTieu, double& doanhThuTuan) const;
     Vector<HangXepHang> thongKeXepHangTuan(int vDay, int vMonth, int vYear, int vHour);
     Vector<HangXepHang> layTop5BXH(int vDay, int vMonth, int vYear, int vHour);
     int layHangHienTaiCuaKhach(int userId, int vDay, int vMonth, int vYear, int vHour, double& doanhThuTuan);
