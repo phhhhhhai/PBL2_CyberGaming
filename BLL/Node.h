@@ -4,9 +4,9 @@
 template <class T>
 class Node {
 public:
-    T data;         // Chứa dữ liệu (User*, Order*, MonAn*...)
+    T data;         
     Node<T>* next;
-    Node<T>* prev;  // Phục vụ cho Danh sách liên kết kép
+    Node<T>* prev; 
 
     Node(T data) : data(data), next(nullptr), prev(nullptr) {}
 };
