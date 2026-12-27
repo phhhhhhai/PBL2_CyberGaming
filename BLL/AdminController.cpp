@@ -574,31 +574,22 @@ void AdminController::thanhToanBill(Queue<Order*>& q, DoublyLinkedList<MonAn*>& 
         }
     }
 
-    int newState = allPaid ? 0 : 1;
+    if (allPaid) return;
 
-    if (newState == 1) {
-        for (Node<Order*>* p = q.getFront(); p != nullptr; p = p->next) {
-            if (p->data->getUserId() == userId && p->data->getThoiGian() == thoiGianBill && p->data->getPaid() == 0) {
-                p->data->setPaid(1);
+    for (Node<Order*>* p = q.getFront(); p != nullptr; p = p->next) {
+        if (p->data->getUserId() == userId && p->data->getThoiGian() == thoiGianBill && p->data->getPaid() == 0) {
+            p->data->setPaid(1);
 
-                string tenMon = p->data->getTenMon().empty() ? "Unknown" : p->data->getTenMon();
-                double thanhTienGoc = p->data->getDonGia() * p->data->getSoLuong();
+            string tenMon = p->data->getTenMon().empty() ? "Unknown" : p->data->getTenMon();
+            double thanhTienGoc = p->data->getDonGia() * p->data->getSoLuong();
 
-                GiaHoaDon* boTinh = (p->data->getVoucherUsed() == 1)
-                    ? static_cast<GiaHoaDon*>(new GiaHoaDonVoucher10())
-                    : static_cast<GiaHoaDon*>(new GiaHoaDonGoc());
-                double thucTra = boTinh->tinhTongCong(thanhTienGoc);
-                delete boTinh;
+            GiaHoaDon* boTinh = (p->data->getVoucherUsed() == 1)
+                ? static_cast<GiaHoaDon*>(new GiaHoaDonVoucher10())
+                : static_cast<GiaHoaDon*>(new GiaHoaDonGoc());
+            double thucTra = boTinh->tinhTongCong(thanhTienGoc);
+            delete boTinh;
 
-                FileManager::logDoanhThu(thoiGianLog, "FNB", userId, tenMon, p->data->getSoLuong(), thucTra);
-            }
-        }
-    }
-    else {
-        for (Node<Order*>* p = q.getFront(); p != nullptr; p = p->next) {
-            if (p->data->getUserId() == userId && p->data->getThoiGian() == thoiGianBill) {
-                p->data->setPaid(0);
-            }
+            FileManager::logDoanhThu(thoiGianLog, "FNB", userId, tenMon, p->data->getSoLuong(), thucTra);
         }
     }
 }
