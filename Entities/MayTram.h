@@ -6,9 +6,9 @@
 class MayTram {
 private:
     int id;
-    int loaiMay;   // 0: STD, 1: VIP, 2: STR
-    int trangThai; // 0: Trong, 1: Dang choi, 2: Don dep...
-    Client* currentClient; // Thay vi dung string, dung con tro tro den object Client
+    int loaiMay;
+    int trangThai;
+    Client* currentClient;
     int status;
 
 public:
@@ -24,13 +24,11 @@ public:
     void setTrangThai(int tt) { trangThai = tt; }
     void setStatus(int st) { status = st; }
     
-    // Gán khách vào máy
     void assignClient(Client* c) {
         currentClient = c;
         trangThai = 1;
     }
     
-    // Giải phóng máy
     void freeMachine() {
         currentClient = nullptr;
         trangThai = 0;

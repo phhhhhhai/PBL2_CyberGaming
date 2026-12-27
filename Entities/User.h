@@ -9,8 +9,8 @@ protected:
     int id;
     string username; 
     string password;
-    int roleId; // 1: ADMIN, 2: CLIENT
-    int status; // 1: Hoạt động, 0: Đã xóa  
+    int roleId;
+    int status;
 
 public:
     User(int id = 0, string u = "", string p = "", int r = 2, int st = 1) 

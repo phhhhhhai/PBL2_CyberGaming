@@ -165,11 +165,26 @@ void FileManager::saveBookings(const string& filename, DoublyLinkedList<DatLich*
 }
 
 void FileManager::logDoanhThu(string thoiGian, string loai, int userId, string chiTiet, int soLuong, double thanhTien) {
-    ofstream file("Data/DoanhThu.txt", ios::app); 
+    bool needNewLine = false;
+    ifstream checkFile("Data/DoanhThu.txt", ios::binary | ios::ate);
+    if (checkFile.is_open()) {
+        std::streampos fileSize = checkFile.tellg();
+        if (fileSize > 0) {
+            checkFile.seekg(-1, ios::end);
+            char lastChar = '\0';
+            if (checkFile.get(lastChar) && lastChar != '\n') {
+                needNewLine = true;
+            }
+        }
+        checkFile.close();
+    }
+
+    ofstream file("Data/DoanhThu.txt", ios::app);
     if (file.is_open()) {
-        for (int i = 0; i < thoiGian.length(); i++) if (thoiGian[i] == ' ' || thoiGian[i] == '/') thoiGian[i] = '_';
-        for (int i = 0; i < chiTiet.length(); i++) if (chiTiet[i] == ' ') chiTiet[i] = '_';
-        
+        for (int i = 0; i < (int)thoiGian.length(); i++) if (thoiGian[i] == ' ' || thoiGian[i] == '/') thoiGian[i] = '_';
+        for (int i = 0; i < (int)chiTiet.length(); i++) if (chiTiet[i] == ' ') chiTiet[i] = '_';
+
+        if (needNewLine) file << "\n";
         file << thoiGian << " " << loai << " " << userId << " " << chiTiet << " " << soLuong << " " << (long long)thanhTien << "\n";
         file.close();
     }
