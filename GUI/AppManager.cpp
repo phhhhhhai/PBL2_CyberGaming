@@ -1084,7 +1084,10 @@ void AppManager::processPopup(Vector2 mousePoint) {
                 if (popInp1 != currentUser->getPassword()) popMsg = "Mat khau cu khong dung!";
                 else {
                     bool ok = clientCtrl->changePassword(currentUser->getUsername(), popInp2);
-                    if (ok) popupState = 0; else popMsg = "Mat khau moi phai khac mat khau cu!";
+                    if (ok) {
+                        FileManager::saveTaiKhoan("Data/TaiKhoan.txt", dsTaiKhoan);
+                        popupState = 0;
+                    } else popMsg = "Mat khau moi phai khac mat khau cu!";
                 }
             }
             else if (popupState == 4) { 

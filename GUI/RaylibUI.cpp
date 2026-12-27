@@ -1018,7 +1018,7 @@ void RaylibUI::drawWorkspace(Font font, string clockStr, int currentTab, DoublyL
             }
             else if (popupState == 6 || popupState == 9) { 
                 DrawTextEx(font, "XÁC NHẬN XÓA", {860, 330}, 28, 1, DARKBLUE);
-                DrawTextEx(font, "Dữ liệu sẽ bị xóa vĩnh viễn khỏi\nhệ thống. Tiếp tục?", {750, 450}, 25, 1, BLACK);
+                DrawTextEx(font, "Dữ liệu sẽ bị xóa khỏi hệ thống. Tiếp tục?", {750, 450}, 25, 1, BLACK);
             }
             else if (popupState == 7) { 
                 DrawTextEx(font, "THÊM MÓN ĂN MỚI", {830, 330}, 28, 1, DARKBLUE);
